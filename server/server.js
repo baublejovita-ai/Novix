@@ -27,6 +27,33 @@ async function readIndex() {
   try { return JSON.parse(await fs.readFile(INDEX_FILE, "utf8")); }
   catch { return []; }
 }
+
+app.get("/search", (_req, res) => {
+  res.type("html").send(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080910"><title>NOVIX Search</title><style>
+  *{box-sizing:border-box}body{margin:0;background:#080910;color:#f5f4ff;font:16px Arial,sans-serif;padding:28px 18px}
+  main{max-width:760px;margin:auto}.brand{font-weight:900;letter-spacing:5px;font-size:28px;background:linear-gradient(90deg,#b36bff,#477bff,#42d8e8);color:transparent;background-clip:text}
+  form{display:flex;gap:8px;margin:22px 0}input{flex:1;min-width:0;background:#141522;color:white;border:1px solid #39364e;border-radius:14px;padding:14px;font-size:16px}
+  button{background:#7955e8;color:white;border:0;border-radius:12px;padding:0 18px;font-weight:700}
+  .hint,.empty{color:#9998ad;font-size:13px}.result{display:block;color:inherit;text-decoration:none;background:#141522;border:1px solid #29283a;border-radius:15px;padding:17px;margin:12px 0}
+  .url{color:#55cdd5;font-size:12px;overflow-wrap:anywhere}.result h2{color:#bda8ff;font-size:19px;margin:8px 0}.result p{color:#b6b4c6;line-height:1.5;margin:0}
+  </style></head><body><main><div class="brand">NOVIX SEARCH</div><div class="hint">Search published websites made with Wevix.</div>
+  <form id="form"><input id="q" aria-label="Search" placeholder="Search Wevix websites…" autocomplete="off"><button>Search</button></form>
+  <div id="status" class="empty">Loading search…</div><section id="results"></section></main>
+  <script>
+  const q=document.getElementById('q'),status=document.getElementById('status'),results=document.getElementById('results');
+  q.value=new URLSearchParams(location.search).get('q')||'';
+  document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();location.href='/search?q='+encodeURIComponent(q.value)});
+  async function run(){if(!q.value.trim()){status.textContent='Enter a search to find published Wevix websites.';return}
+  try{const r=await fetch('/api/search?q='+encodeURIComponent(q.value));const d=await r.json();if(!r.ok)throw Error(d.error||'Search is unavailable');
+  results.innerHTML='';status.textContent=d.results.length?d.results.length+' result(s)':'No Wevix websites found for this search.';
+  for(const item of d.results){const a=document.createElement('a');a.className='result';a.href='/site/'+encodeURIComponent(item.slug);
+  const u=document.createElement('div');u.className='url';u.textContent=item.url;
+  const h=document.createElement('h2');h.textContent=item.title;const p=document.createElement('p');p.textContent=item.snippet||'Published with Wevix';
+  a.append(u,h,p);results.append(a)}}catch(e){status.textContent=e.message}}
+  run();
+  </script></body></html>`);
+});
+
 app.get("/healthz", (_req, res) => res.json({ ok: true, service: "NOVIX Wevix", version: 1 }));
 app.get("/api/search", async (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase().slice(0, 120);
