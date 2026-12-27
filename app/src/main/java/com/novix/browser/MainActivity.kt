@@ -251,10 +251,10 @@ private fun NovixBrowser(browser: WebView) {
         val raw = rawInput.trim()
         if (raw.isBlank()) return
         val target = when {
-            raw.startsWith("www://", ignoreCase = true) -> "https://" + raw.substringAfter("://")
+            raw.startsWith("www://", ignoreCase = true) -> { val address = raw.substringAfter("://").trimEnd('/'); if (address.endsWith(".wevix", true)) SupabaseApi.BASE + "/functions/v1/wevix?action=site&slug=" + java.net.URLEncoder.encode(address.substringBeforeLast(".wevix"), "UTF-8") else "https://" + address }
             raw.startsWith("https://") || raw.startsWith("http://") -> raw
             raw.contains(".") && !raw.contains(" ") -> "https://$raw"
-            else -> "https://novix-wevix.onrender.com/search?q=" + java.net.URLEncoder.encode(raw, "UTF-8")
+            else -> SupabaseApi.searchUrl(raw)
         }
         pageAddress = if (raw.startsWith("www://", ignoreCase = true)) raw else target
         query = pageAddress
