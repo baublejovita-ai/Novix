@@ -2,7 +2,9 @@ package com.novix.browser
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.os.Build
 import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -55,94 +57,14 @@ class MainActivity : ComponentActivity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
-            webViewClient = object : WebViewClient() {
-                private fun applyNovixSkin(view: WebView?) {
-                    val script = """
-                        (function() {
-                          if (!location.hostname.endsWith('google.com')) return;
-                          const id = 'novix-google-skin';
-                          let style = document.getElementById(id);
-                          if (!style) {
-                            style = document.createElement('style');
-                            style.id = id;
-                            (document.head || document.documentElement).appendChild(style);
-                          }
-                          style.textContent = `
-                            html, body, body > div, #viewport, #main, #cnt, #center_col,
-                            #rcnt, #searchform, #appbar, #top_nav, #sfcnt, #rso {
-                              background: #080910 !important; color: #f4f3ff !important;
-                            }
-                            body, body * { border-color: #292b40 !important; }
-                            #searchform, form[role="search"], [role="search"] {
-                              background: #141522 !important; color: #fff !important;
-                            }
-                            input, textarea, [role="combobox"] {
-                              background: #171827 !important; color: #fff !important;
-                              border-color: #514477 !important; caret-color: #42d8e8 !important;
-                            }
-                            a, a:visited { color: #78cfff !important; }
-                            h1, h2, h3, [role="heading"] { color: #b9a0ff !important; }
-                            #gb, #gb a, #hdtb, #hdtb-msb, #hdtb-tls, .MjjYud, .g,
-                            .ULSxyf, .TzHB6b, .uEierd { background: transparent !important; }
-                            [role="listbox"], [role="option"], .UUbT9 {
-                              background: #171827 !important; color: #fff !important;
-                            }
-                            #novix-google-brand {
-                              display: inline-flex !important; align-items:center; gap:8px;
-                              color:#fff !important; font:800 25px Arial,sans-serif !important;
-                              letter-spacing:2px; padding:3px 2px;
-                              background:linear-gradient(100deg,#b36bff,#8a5cff,#477bff,#42d8e8);
-                              -webkit-background-clip:text; background-clip:text;
-                              -webkit-text-fill-color:transparent;
-                            }
-                            ::selection { background:#7048c9; color:#fff; }
-                          `;
-                          function replaceLogo() {
-                            const selectors = [
-                              'a[aria-label="Google"]','a[title="Google"]',
-                              'img[alt="Google"]','svg[aria-label="Google"]',
-                              'div[aria-label="Google"]'
-                            ];
-                            document.querySelectorAll(selectors.join(',')).forEach(function(el) {
-                              if (el.id === 'novix-google-brand' || el.closest('#novix-google-brand')) return;
-                              const host = el.tagName === 'IMG' || el.tagName === 'SVG' ? (el.closest('a') || el.parentElement) : el;
-                              if (!host || host.dataset.novixBranded === '1') return;
-                              host.dataset.novixBranded = '1';
-                              host.innerHTML = '<span id="novix-google-brand">Ｎ NOVIX</span>';
-                              host.setAttribute('aria-label','NOVIX Search');
-                            });
-                          }
-                          function apply() {
-                            if (!document.head || !document.body) return;
-                            if (!document.getElementById(id)) {
-                              const s = document.createElement('style'); s.id = id;
-                              document.head.appendChild(s);
-                            }
-                            replaceLogo();
-                          }
-                          apply();
-                          [150, 500, 1000, 2000, 3500].forEach(t => setTimeout(apply, t));
-                          if (!window.__novixBrandObserver) {
-                            window.__novixBrandObserver = new MutationObserver(apply);
-                            window.__novixBrandObserver.observe(document.documentElement,{childList:true,subtree:true});
-                          }
-                        })();
-                    """.trimIndent()
-                    view?.evaluateJavascript(script, null)
-                }
-
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    super.onPageFinished(view, url)
-                    applyNovixSkin(view)
-                }
-
-                override fun onPageCommitVisible(view: WebView?, url: String?) {
-                    super.onPageCommitVisible(view, url)
-                    applyNovixSkin(view)
-                    view?.postDelayed({ applyNovixSkin(view) }, 700)
-                    view?.postDelayed({ applyNovixSkin(view) }, 1800)
-                }
+            setBackgroundColor(android.graphics.Color.rgb(8, 9, 16))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                settings.forceDark = WebSettings.FORCE_DARK_ON
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                settings.algorithmicDarkeningAllowed = true
+            }
+            webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
         }
         setContent {
