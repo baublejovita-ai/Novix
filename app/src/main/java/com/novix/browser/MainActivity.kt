@@ -250,12 +250,13 @@ private fun NovixBrowser(browser: WebView) {
         val raw = rawInput.trim()
         if (raw.isBlank()) return
         val target = when {
+            raw.startsWith("www://", ignoreCase = true) -> "https://" + raw.substringAfter("://")
             raw.startsWith("https://") || raw.startsWith("http://") -> raw
             raw.contains(".") && !raw.contains(" ") -> "https://$raw"
             else -> "https://www.google.com/search?q=" + java.net.URLEncoder.encode(raw, "UTF-8")
         }
-        pageAddress = target
-        query = target
+        pageAddress = if (raw.startsWith("www://", ignoreCase = true)) raw else target
+        query = pageAddress
         isHome = false
         browser.loadUrl(target)
         keyboard?.hide()
@@ -438,6 +439,7 @@ private fun NovixBrowser(browser: WebView) {
                     Text("Upload HTML or ZIP")
                 }
                 Text("Import an .html file or a .zip containing your website. ZIP imports look for index.html and keep included assets.", color = Muted, fontSize = 11.sp)
+                Text("GLM website generation is not live yet: it needs a secure server connection and an API key. The key must not be stored in the app.", color = Color(0xFFFFD18A), fontSize = 11.sp)
                 if (importStatus.isNotBlank()) Text(importStatus, color = if (importStatus.startsWith("Import failed")) Color(0xFFFF9A9A) else Cyan, fontSize = 12.sp)
                 Text("Choose your address", color = Muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -469,7 +471,7 @@ private fun NovixBrowser(browser: WebView) {
                     )
                 }
                 Text(
-                    "You can preview your site here. Public .com, .org and custom-domain publishing needs a hosting connection and domain registration.",
+                    "NOVIX displays addresses as www://. The browser translates that format to HTTPS when opening a real domain. Public publishing needs connected hosting; .com, .org and custom domains also need registration. .wevix addresses need Wevix domain infrastructure before they can work on the public internet.",
                     color = Muted, fontSize = 12.sp
                 )
                 Button(
@@ -492,7 +494,7 @@ private fun NovixBrowser(browser: WebView) {
                         """.trimIndent()
                         browser.loadDataWithBaseURL("https://wevix.local/", html, "text/html", "UTF-8", null)
                         pageAddress = "wevix://preview/$domain"
-                        query = domain
+                        query = "www://$domain"
                         isHome = false
                         wevixOpen = false
                         keyboard?.hide()
@@ -517,8 +519,8 @@ private fun NovixBrowser(browser: WebView) {
         AlertDialog(
             onDismissRequest = { wevixPublishInfo = false },
             containerColor = Panel,
-            title = { Text("Public publishing isn't connected yet") },
-            text = { Text("Wevix can create and preview your site in NOVIX. To make it appear on the public web with a .com, .org or your own domain, we still need to connect hosting and domain registration.") },
+            title = { Text("Public publishing needs hosting") },
+            text = { Text("Wevix can preview imported or generated HTML inside NOVIX, but it cannot publish a public website yet. To make a site reachable from other apps and browsers, NOVIX needs a hosting service, a secure publishing connection, and a real registered domain. Search engines and other apps may discover it later; publishing does not automatically add it to every app.") },
             confirmButton = {
                 TextButton(onClick = { wevixPublishInfo = false }) { Text("Got it", color = Cyan) }
             }
