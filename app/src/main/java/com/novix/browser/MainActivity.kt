@@ -37,6 +37,9 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -180,6 +183,12 @@ private fun NovixBrowser(browser: WebView) {
     var websiteDescription by remember { mutableStateOf("") }
     var websiteDomainType by remember { mutableStateOf(".wevix") }
     var customDomain by remember { mutableStateOf("") }
+    var authEmail by remember { mutableStateOf("") }
+    var authPassword by remember { mutableStateOf("") }
+    var authStatus by remember { mutableStateOf("") }
+    var authBusy by remember { mutableStateOf(false) }
+    var signedInEmail by remember { mutableStateOf(SupabaseApi.email(LocalContext.current)) }
+    val scope = rememberCoroutineScope()
     var importStatus by remember { mutableStateOf("") }
     val context = LocalContext.current
     val websiteFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -515,12 +524,58 @@ private fun NovixBrowser(browser: WebView) {
                 ) {
                     Text("Create website preview")
                 }
-                OutlinedButton(
-                    onClick = { wevixPublishInfo = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
-                ) {
-                    Text("Publish website")
+
+                if (signedInEmail.isBlank()) {
+                    Text("Sign in to publish your website", color = Muted, fontSize = 13.sp)
+                    OutlinedTextField(value = authEmail, onValueChange = { authEmail = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
+                    OutlinedTextField(value = authPassword, onValueChange = { authPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !authBusy && authEmail.contains("@") && authPassword.length >= 6, onClick = {
+                            authBusy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.authenticate(context, authEmail.trim(), authPassword, false) } }
+                                authBusy = false
+                                authStatus = result.getOrElse { it.message ?: "Sign in failed." }
+                                if (result.isSuccess && SupabaseApi.token(context) != null) signedInEmail = authEmail.trim()
+                            }
+                        }) { Text("Sign in") }
+                        OutlinedButton(enabled = !authBusy && authEmail.contains("@") && authPassword.length >= 6, onClick = {
+                            authBusy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.authenticate(context, authEmail.trim(), authPassword, true) } }
+                                authBusy = false
+                                authStatus = result.getOrElse { it.message ?: "Account creation failed." }
+                                if (result.isSuccess && SupabaseApi.token(context) != null) signedInEmail = authEmail.trim()
+                            }
+                        }) { Text("Create account") }
+                    }
+                } else {
+                    Text("Signed in as " + signedInEmail, color = Cyan, fontSize = 12.sp)
+                    TextButton(onClick = { scope.launch { withContext(Dispatchers.IO) { SupabaseApi.signOut(context) }; signedInEmail = ""; authStatus = "Signed out." } }) { Text("Sign out", color = Muted) }
+                }
+                if (authStatus.isNotBlank()) Text(authStatus, color = Cyan, fontSize = 12.sp)
+                Button(enabled = !authBusy && signedInEmail.isNotBlank() && websiteName.isNotBlank(), onClick = {
+                    val title = websiteName.trim()
+                    val description = websiteDescription.trim().ifBlank { "Welcome to my website." }
+                    val slugRaw = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "my-site" }
+                    val slug = if (slugRaw.length < 3) "my-" + slugRaw + "-site" else slugRaw.take(50).trim('-')
+                    fun esc(v: String) = v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+                    val html = "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + esc(title) + "</title><style>body{margin:0;min-height:100vh;background:#080910;color:#f7f5ff;font-family:Arial;display:grid;place-items:center;padding:24px}main{max-width:760px;text-align:center;padding:48px 28px;border:1px solid #393052;border-radius:26px;background:#171426}h1{font-size:clamp(34px,8vw,64px);background:linear-gradient(90deg,#b36bff,#477bff,#42d8e8);color:transparent;background-clip:text}p{font-size:18px;line-height:1.7;color:#c5c2d6}</style></head><body><main><h1>" + esc(title) + "</h1><p>" + esc(description) + "</p></main></body></html>"
+                    authBusy = true
+                    authStatus = "Publishing..."
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.publish(context, title, description, slug, html) } }
+                        authBusy = false
+                        result.onSuccess { url ->
+                            pageAddress = "www://" + slug + ".wevix"
+                            query = pageAddress
+                            isHome = false
+                            browser.loadUrl(url)
+                            wevixOpen = false
+                        }.onFailure { authStatus = it.message ?: "Publishing failed." }
+                    }
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                    Text(if (authBusy) "Please wait..." else "Publish website")
                 }
             }
         }
