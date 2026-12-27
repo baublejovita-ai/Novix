@@ -130,22 +130,21 @@ class MainActivity : ComponentActivity() {
                                 }
                                 #novix-google-brand svg { width:30px;height:30px;flex:none; }
                               `;
-                              function apply() {
-                                let style = document.getElementById('novix-nightskin');
-                                if (!style) { style = document.createElement('style'); style.id = 'novix-nightskin'; document.head.appendChild(style); }
+                              // Apply once per page load. Avoid observing our own style mutations:
+                              // a MutationObserver here can repeatedly rewrite the style element
+                              // and lock up Google results while the user is searching.
+                              if (!document.getElementById('novix-nightskin')) {
+                                const style = document.createElement('style');
+                                style.id = 'novix-nightskin';
                                 style.textContent = css;
-                                if (!document.getElementById('novix-google-brand')) {
-                                  const brand = document.createElement('div');
-                                  brand.id = 'novix-google-brand';
-                                  brand.innerHTML = '<svg viewBox="0 0 100 100"><defs><linearGradient id="ng" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#B36BFF"/><stop offset=".48" stop-color="#477BFF"/><stop offset="1" stop-color="#42D8E8"/></linearGradient></defs><path fill="url(#ng)" d="M16 82V22Q16 8 30 18L70 70V28Q70 10 84 18V80Q84 94 70 84L30 32V72Q30 91 16 82Z"/></svg><span>NOVIX SEARCH</span>';
-                                  const target = document.querySelector('#searchform') || document.querySelector('#main') || document.body;
-                                  if (target && target.parentNode) target.parentNode.insertBefore(brand, target);
-                                }
+                                (document.head || document.documentElement).appendChild(style);
                               }
-                              apply();
-                              if (!window.__novixObserver) {
-                                window.__novixObserver = new MutationObserver(apply);
-                                window.__novixObserver.observe(document.documentElement, {childList:true,subtree:true});
+                              if (!document.getElementById('novix-google-brand')) {
+                                const brand = document.createElement('div');
+                                brand.id = 'novix-google-brand';
+                                brand.innerHTML = '<svg viewBox="0 0 100 100"><defs><linearGradient id="ng" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#B36BFF"/><stop offset=".48" stop-color="#477BFF"/><stop offset="1" stop-color="#42D8E8"/></linearGradient></defs><path fill="url(#ng)" d="M16 82V22Q16 8 30 18L70 70V28Q70 10 84 18V80Q84 94 70 84L30 32V72Q30 91 16 82Z"/></svg><span>NOVIX SEARCH</span>';
+                                const target = document.querySelector('#searchform') || document.querySelector('#main') || document.body;
+                                if (target && target.parentNode) target.parentNode.insertBefore(brand, target);
                               }
                             })();
                         """.trimIndent()
