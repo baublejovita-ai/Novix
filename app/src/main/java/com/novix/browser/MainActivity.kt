@@ -388,7 +388,13 @@ private fun NovixBrowser(browser: WebView) {
                 }
                 if (pageAddress.startsWith("www://", ignoreCase = true)) {
                     IconButton(onClick = {
-                        val externalUrl = "https://" + pageAddress.substringAfter("://").trimStart('/')
+                        val externalAddress = pageAddress.substringAfter("://").trimStart('/')
+                        val externalSlug = externalAddress.substringBeforeLast(".wevix", "")
+                        val externalUrl = if (externalAddress.endsWith(".wevix", true) && externalSlug.isNotBlank()) {
+                            SupabaseApi.BASE + "/functions/v1/wevix?action=site&slug=" + java.net.URLEncoder.encode(externalSlug, "UTF-8")
+                        } else {
+                            "https://" + externalAddress
+                        }
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
                         }
@@ -491,7 +497,7 @@ private fun NovixBrowser(browser: WebView) {
                     )
                 }
                 Text(
-                    "Only websites created with Wevix use the www:// address style inside NOVIX. Other websites keep their normal addresses. When you open a Wevix address in another browser, NOVIX converts it to https://. Public publishing still needs connected hosting and a real registered domain; .wevix needs its own public domain infrastructure.",
+                    "Only websites created with Wevix use the www:// address style inside NOVIX. Other websites keep their normal addresses. Published Wevix sites open on the public Wevix hosting address in NOVIX and in other browsers.",
                     color = Muted, fontSize = 12.sp
                 )
                 Button(
