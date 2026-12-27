@@ -55,7 +55,66 @@ class MainActivity : ComponentActivity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    val novixSkin = """
+                        (function() {
+                          const styleId = 'novix-google-skin';
+                          let style = document.getElementById(styleId);
+                          if (!style) {
+                            style = document.createElement('style');
+                            style.id = styleId;
+                            document.head.appendChild(style);
+                          }
+                          style.textContent = `
+                            html, body { background:#080910 !important; color:#f4f3ff !important; }
+                            body, #main, #cnt, #center_col, #rcnt, #searchform, #appbar {
+                              background-color:#080910 !important; color:#f4f3ff !important;
+                            }
+                            #gb, #gb a, #hdtb, #hdtb-msb, #hdtb-tls, .MjjYud, .g {
+                              background-color:transparent !important;
+                            }
+                            a, a:visited, .yuRUbf a { color:#78cfff !important; }
+                            h3 { color:#b9a0ff !important; }
+                            input, textarea, [role="combobox"] {
+                              background:#171827 !important; color:#fff !important;
+                              border-color:#514477 !important; caret-color:#42d8e8 !important;
+                            }
+                            [role="listbox"], [role="option"], .UUbT9 {
+                              background:#171827 !important; color:#fff !important;
+                            }
+                            #novix-google-brand {
+                              display:inline-flex; align-items:center; gap:9px;
+                              color:#fff; font:700 25px Arial,sans-serif; letter-spacing:2px;
+                              background:linear-gradient(100deg,#b36bff,#8a5cff,#477bff,#42d8e8);
+                              -webkit-background-clip:text; background-clip:text;
+                              -webkit-text-fill-color:transparent; padding:3px 2px;
+                            }
+                            #novix-google-brand svg { width:27px;height:27px; }
+                            ::selection { background:#7048c9; color:#fff; }
+                          `;
+                          function brandGoogleLogo() {
+                            const candidates = document.querySelectorAll('a[aria-label="Google"], a[title="Google"], img[alt="Google"]');
+                            candidates.forEach(function(el) {
+                              if (el.id === 'novix-google-brand' || el.closest('#novix-google-brand')) return;
+                              let host = el.tagName === 'IMG' ? el.parentElement : el;
+                              if (!host || host.dataset.novixBranded === '1') return;
+                              host.dataset.novixBranded = '1';
+                              host.innerHTML = '<span id="novix-google-brand">Ｎ NOVIX</span>';
+                              host.setAttribute('aria-label','NOVIX Search');
+                            });
+                          }
+                          brandGoogleLogo();
+                          if (!window.__novixBrandObserver) {
+                            window.__novixBrandObserver = new MutationObserver(brandGoogleLogo);
+                            window.__novixBrandObserver.observe(document.documentElement,{childList:true,subtree:true});
+                          }
+                        })();
+                    """.trimIndent()
+                    view?.evaluateJavascript(novixSkin, null)
+                }
+            }
             webChromeClient = WebChromeClient()
         }
         setContent {
