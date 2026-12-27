@@ -61,7 +61,60 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 settings.forceDark = WebSettings.FORCE_DARK_ON
             }
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (url?.contains("google.") == true) {
+                        val rebrand = """
+                            (function() {
+                              const id = 'novix-rebrand-style';
+                              let style = document.getElementById(id);
+                              if (!style) {
+                                style = document.createElement('style');
+                                style.id = id;
+                                document.head.appendChild(style);
+                              }
+                              style.textContent = `
+                                html, body, #main, #cnt, #rcnt, #search, #center_col, #rhs,
+                                #appbar, #top_nav, #hdtb, #islmp, .sfbg, .sfbgg {
+                                  background: #080910 !important; color: #f5f4ff !important;
+                                  border-color: #29283d !important;
+                                }
+                                body, #main { color-scheme: dark !important; }
+                                a, a:visited, h3 { color: #9c83ff !important; }
+                                input, textarea, [role="combobox"], [role="search"] input {
+                                  background: #171625 !important; color: #fff !important;
+                                  border: 1px solid #55418b !important; border-radius: 14px !important;
+                                }
+                                button, [role="button"] {
+                                  background: #211b38 !important; color: #eeeaff !important;
+                                  border-color: #5945a0 !important; border-radius: 12px !important;
+                                }
+                                #logo, #hplogo, img[alt*="Google"], img[alt*="google"],
+                                svg[aria-label*="Google"], [title="Google"] {
+                                  visibility: hidden !important; opacity: 0 !important;
+                                }
+                                #novix-google-brand {
+                                  display:flex; align-items:center; gap:12px;
+                                  padding:14px 18px; margin:8px 0 12px;
+                                  color:#fff; font:700 21px Arial,sans-serif; letter-spacing:4px;
+                                  background:#080910; border-bottom:1px solid #29283d;
+                                }
+                                #novix-google-brand svg { width:34px;height:34px;flex:none; }
+                                `;
+                              if (!document.getElementById('novix-google-brand')) {
+                                const brand = document.createElement('div');
+                                brand.id = 'novix-google-brand';
+                                brand.innerHTML = '<svg viewBox="0 0 100 100" aria-label="NOVIX"><defs><linearGradient id="ng" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#B36BFF"/><stop offset=".48" stop-color="#477BFF"/><stop offset="1" stop-color="#42D8E8"/></linearGradient></defs><path fill="url(#ng)" d="M16 82V22Q16 8 30 18L70 70V28Q70 10 84 18V80Q84 94 70 84L30 32V72Q30 91 16 82Z"/></svg><span>NOVIX</span>';
+                                const target = document.querySelector('#searchform') || document.querySelector('#main') || document.body;
+                                target.parentNode.insertBefore(brand, target);
+                              }
+                            })();
+                        """.trimIndent()
+                        view?.evaluateJavascript(rebrand, null)
+                    }
+                }
+            }
             webChromeClient = WebChromeClient()
         }
         setContent {
