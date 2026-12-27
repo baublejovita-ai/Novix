@@ -17,8 +17,9 @@ object SupabaseApi {
             connectTimeout = 15000
             readTimeout = 20000
             setRequestProperty("apikey", KEY)
-            setRequestProperty("Content-Type", "application/json")
-            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer " + (token ?: KEY))
             if (body != null) doOutput = true
         }
         try {
