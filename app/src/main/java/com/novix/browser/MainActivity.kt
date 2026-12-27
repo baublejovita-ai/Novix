@@ -78,47 +78,74 @@ class MainActivity : ComponentActivity() {
                     if (url?.contains("google.") == true) {
                         val rebrand = """
                             (function() {
-                              const id = 'novix-rebrand-style';
-                              let style = document.getElementById(id);
-                              if (!style) {
-                                style = document.createElement('style');
-                                style.id = id;
-                                document.head.appendChild(style);
-                              }
-                              style.textContent = `
+                              const css = `
+                                :root { color-scheme: dark !important; }
                                 html, body, #main, #cnt, #rcnt, #search, #center_col, #rhs,
-                                #appbar, #top_nav, #hdtb, #islmp, .sfbg, .sfbgg {
+                                #appbar, #top_nav, #hdtb, .sfbg, .sfbgg {
                                   background: #080910 !important; color: #f5f4ff !important;
-                                  border-color: #29283d !important;
                                 }
-                                body, #main { color-scheme: dark !important; }
-                                a, a:visited, h3 { color: #9c83ff !important; }
+                                body { color-scheme: dark !important; }
+                                a, a:visited { color: #a98aff !important; }
+                                h3 { color: #c5b5ff !important; }
                                 input, textarea, [role="combobox"], [role="search"] input {
-                                  background: #171625 !important; color: #fff !important;
-                                  border: 1px solid #55418b !important; border-radius: 14px !important;
+                                  background: #11121c !important; color: #fff !important;
+                                  border: 1px solid #343449 !important; border-radius: 14px !important;
                                 }
-                                button, [role="button"] {
-                                  background: #211b38 !important; color: #eeeaff !important;
-                                  border-color: #5945a0 !important; border-radius: 12px !important;
+                                button, [role="button"], input[type="button"], input[type="submit"] {
+                                  background: #080910 !important; color: #fff !important;
+                                  border: 1px solid #3b3b50 !important; border-radius: 12px !important;
+                                }
+                                #rso .MjjYud, #rso .g, #rso .tF2Cxc {
+                                  background: #11121c !important; border: 1px solid #242538 !important;
+                                  border-radius: 16px !important; padding: 14px !important;
+                                  margin: 0 0 12px !important; color: #f5f4ff !important;
+                                }
+                                #rso .VwiC3b, #rso .aCOpRe, #rso .s, #rso .st,
+                                #rso [data-sncf="1"] {
+                                  color: rgba(235,233,248,.58) !important;
+                                }
+                                #rso cite, #rso .qLRx3b { color: #8d91a8 !important; }
+                                [data-attrid*="calculator"], .tyYmIf, .jlkklc, .lWzCpb {
+                                  background: #080910 !important; color: #fff !important;
+                                  border-color: #343449 !important;
+                                }
+                                [data-attrid*="calculator"] button, .tyYmIf button,
+                                .jlkklc button, .lWzCpb button {
+                                  background: #171824 !important; color: #fff !important;
+                                  border: 1px solid #343449 !important; border-radius: 10px !important;
+                                }
+                                [data-attrid*="calculator"] input, .tyYmIf input,
+                                .jlkklc input, .lWzCpb input {
+                                  background: #080910 !important; color: #fff !important;
                                 }
                                 #logo, #hplogo, img[alt*="Google"], img[alt*="google"],
                                 svg[aria-label*="Google"], [title="Google"] {
-                                  visibility: hidden !important; opacity: 0 !important;
+                                  visibility: hidden !important; width: 0 !important;
                                 }
                                 #novix-google-brand {
-                                  display:flex; align-items:center; gap:12px;
-                                  padding:14px 18px; margin:8px 0 12px;
-                                  color:#fff; font:700 21px Arial,sans-serif; letter-spacing:4px;
-                                  background:#080910; border-bottom:1px solid #29283d;
+                                  display:flex; align-items:center; gap:10px;
+                                  padding:12px 16px; margin:4px 0 10px;
+                                  color:#fff; font:700 18px Arial,sans-serif; letter-spacing:3px;
+                                  background:#080910; border-bottom:1px solid #242538;
                                 }
-                                #novix-google-brand svg { width:34px;height:34px;flex:none; }
-                                `;
-                              if (!document.getElementById('novix-google-brand')) {
-                                const brand = document.createElement('div');
-                                brand.id = 'novix-google-brand';
-                                brand.innerHTML = '<svg viewBox="0 0 100 100" aria-label="NOVIX"><defs><linearGradient id="ng" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#B36BFF"/><stop offset=".48" stop-color="#477BFF"/><stop offset="1" stop-color="#42D8E8"/></linearGradient></defs><path fill="url(#ng)" d="M16 82V22Q16 8 30 18L70 70V28Q70 10 84 18V80Q84 94 70 84L30 32V72Q30 91 16 82Z"/></svg><span>NOVIX</span>';
-                                const target = document.querySelector('#searchform') || document.querySelector('#main') || document.body;
-                                target.parentNode.insertBefore(brand, target);
+                                #novix-google-brand svg { width:30px;height:30px;flex:none; }
+                              `;
+                              function apply() {
+                                let style = document.getElementById('novix-nightskin');
+                                if (!style) { style = document.createElement('style'); style.id = 'novix-nightskin'; document.head.appendChild(style); }
+                                style.textContent = css;
+                                if (!document.getElementById('novix-google-brand')) {
+                                  const brand = document.createElement('div');
+                                  brand.id = 'novix-google-brand';
+                                  brand.innerHTML = '<svg viewBox="0 0 100 100"><defs><linearGradient id="ng" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#B36BFF"/><stop offset=".48" stop-color="#477BFF"/><stop offset="1" stop-color="#42D8E8"/></linearGradient></defs><path fill="url(#ng)" d="M16 82V22Q16 8 30 18L70 70V28Q70 10 84 18V80Q84 94 70 84L30 32V72Q30 91 16 82Z"/></svg><span>NOVIX SEARCH</span>';
+                                  const target = document.querySelector('#searchform') || document.querySelector('#main') || document.body;
+                                  if (target && target.parentNode) target.parentNode.insertBefore(brand, target);
+                                }
+                              }
+                              apply();
+                              if (!window.__novixObserver) {
+                                window.__novixObserver = new MutationObserver(apply);
+                                window.__novixObserver.observe(document.documentElement, {childList:true,subtree:true});
                               }
                             })();
                         """.trimIndent()
