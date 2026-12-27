@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
+import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 import android.os.Build
 import android.webkit.WebChromeClient
@@ -59,6 +60,10 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(8, 9, 16)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 9, 16)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
         val browser = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -66,6 +71,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(android.graphics.Color.rgb(8, 9, 16))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 settings.forceDark = WebSettings.FORCE_DARK_ON
+                settings.algorithmicDarkeningAllowed = true
             }
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -146,7 +152,70 @@ private fun NovixBrowser(browser: WebView) {
     var websiteName by remember { mutableStateOf("") }
     var websiteDescription by remember { mutableStateOf("") }
     var websiteDomainType by remember { mutableStateOf(".wevix") }
-NaN    var tabCount by remember { mutableIntStateOf(1) }
+    var customDomain by remember { mutableStateOf("") }
+    var importStatus by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val websiteFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val importRoot = File(context.cacheDir, "wevix-import").apply {
+                    deleteRecursively()
+                    mkdirs()
+                }
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                val isZip = mime.contains("zip") || mime == "application/octet-stream"
+                var importedHtml: File? = null
+                if (isZip) {
+                    var totalBytes = 0L
+                    ZipInputStream(context.contentResolver.openInputStream(uri) ?: error("Cannot open ZIP")).use { zip ->
+                        var entry = zip.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val out = File(importRoot, entry.name)
+                                val base = importRoot.canonicalPath + File.separator
+                                require(out.canonicalPath.startsWith(base)) { "Invalid ZIP path" }
+                                out.parentFile?.mkdirs()
+                                FileOutputStream(out).use { output ->
+                                    val buffer = ByteArray(8192)
+                                    while (true) {
+                                        val count = zip.read(buffer)
+                                        if (count <= 0) break
+                                        totalBytes += count
+                                        require(totalBytes <= 20L * 1024L * 1024L) { "ZIP is larger than 20 MB when extracted" }
+                                        output.write(buffer, 0, count)
+                                    }
+                                }
+                                if (out.extension.equals("html", true) &&
+                                    (importedHtml == null || out.name.equals("index.html", true))) {
+                                    importedHtml = out
+                                }
+                            }
+                            zip.closeEntry()
+                            entry = zip.nextEntry
+                        }
+                    }
+                } else {
+                    val out = File(importRoot, "index.html")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(out).use { output -> input.copyTo(output) }
+                    } ?: error("Cannot read selected file")
+                    require(out.length() <= 5L * 1024L * 1024L) { "HTML file is larger than 5 MB" }
+                    importedHtml = out
+                }
+                val html = importedHtml ?: error("No HTML file found in the selected ZIP")
+                browser.settings.allowFileAccess = true
+                browser.loadUrl(android.net.Uri.fromFile(html).toString())
+                pageAddress = "wevix://imported/${html.name}"
+                query = html.name
+                isHome = false
+                importStatus = "Imported: ${html.name}"
+                wevixOpen = false
+            } catch (e: Exception) {
+                importStatus = "Import failed: ${e.message ?: "Could not read file"}"
+            }
+        }
+    }
+    var tabCount by remember { mutableIntStateOf(1) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
