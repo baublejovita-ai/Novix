@@ -39,10 +39,15 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw error;
-      return json({ results: (data ?? []).map((site) => ({
-        ...site,
-        url: `${supabaseUrl}/functions/v1/wevix?action=site&slug=${encodeURIComponent(site.slug)}`,
-      })) });
+      const results = data ?? [];
+      const safe = (value: string) => value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] ?? ch));
+      let cards = "";
+      for (const site of results) {
+        const siteUrl = supabaseUrl + "/functions/v1/wevix?action=site&slug=" + encodeURIComponent(site.slug);
+        cards += '<a class="result" href="' + siteUrl + '"><strong>' + safe(site.title) + '</strong><span>' + safe(site.description ?? "") + '</span><small>www://' + safe(site.slug) + '.wevix</small></a>';
+      }
+      const page = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVIX Search</title><style>*{box-sizing:border-box}body{margin:0;background:#080910;color:#f7f5ff;font-family:Arial;padding:28px 18px}main{max-width:760px;margin:auto}.brand{font-size:25px;font-weight:800;letter-spacing:4px;margin:12px 0 24px;color:#bca5ff}form{display:flex;gap:8px;margin-bottom:24px}input{flex:1;min-width:0;background:#141522;border:1px solid #39394d;border-radius:14px;padding:14px;color:white;font-size:16px}button{background:#7651e8;color:white;border:0;border-radius:12px;padding:0 18px;font-weight:700}.result{display:block;text-decoration:none;color:#f7f5ff;background:#141522;border:1px solid #292a3c;border-radius:16px;padding:17px;margin:12px 0}.result strong{display:block;color:#bca5ff;font-size:18px;margin-bottom:8px}.result span{display:block;color:#b9b8c8;line-height:1.5}.result small{display:block;color:#48cbdc;margin-top:12px}.empty{color:#9999ac;padding:20px 2px}</style></head><body><main><div class="brand">N NOVIX SEARCH</div><form action="/functions/v1/wevix" method="get"><input type="hidden" name="action" value="search"><input name="q" value="' + safe(q) + '" placeholder="Search published Wevix websites"><button>Search</button></form>' + (cards || '<div class="empty">No published Wevix websites matched that search yet.</div>') + '</main></body></html>';
+      return new Response(page, { headers: { ...cors, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     }
 
     if (req.method === "GET" && action === "site") {
