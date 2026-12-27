@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.os.Build
 import android.webkit.WebChromeClient
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -60,9 +59,6 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(android.graphics.Color.rgb(8, 9, 16))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 settings.forceDark = WebSettings.FORCE_DARK_ON
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                settings.algorithmicDarkeningAllowed = true
             }
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
