@@ -173,6 +173,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NovixBrowser(browser: WebView) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var pageAddress by remember { mutableStateOf("") }
     var isHome by remember { mutableStateOf(true) }
@@ -187,10 +188,9 @@ private fun NovixBrowser(browser: WebView) {
     var authPassword by remember { mutableStateOf("") }
     var authStatus by remember { mutableStateOf("") }
     var authBusy by remember { mutableStateOf(false) }
-    var signedInEmail by remember { mutableStateOf(SupabaseApi.email(LocalContext.current)) }
+    var signedInEmail by remember { mutableStateOf(SupabaseApi.email(context)) }
     val scope = rememberCoroutineScope()
     var importStatus by remember { mutableStateOf("") }
-    val context = LocalContext.current
     val websiteFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
