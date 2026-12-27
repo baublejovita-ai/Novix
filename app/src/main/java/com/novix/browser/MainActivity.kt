@@ -135,6 +135,12 @@ private fun NovixBrowser(browser: WebView) {
     var pageAddress by remember { mutableStateOf("") }
     var isHome by remember { mutableStateOf(true) }
     var assistantOpen by remember { mutableStateOf(false) }
+    var wevixOpen by remember { mutableStateOf(false) }
+    var wevixPublishInfo by remember { mutableStateOf(false) }
+    var websiteName by remember { mutableStateOf("") }
+    var websiteDescription by remember { mutableStateOf("") }
+    var websiteDomainType by remember { mutableStateOf(".wevix") }
+    var customDomain by remember { mutableStateOf("") }
     var tabCount by remember { mutableIntStateOf(1) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
@@ -155,8 +161,10 @@ private fun NovixBrowser(browser: WebView) {
         keyboard?.hide()
     }
 
-    BackHandler(enabled = assistantOpen || (!isHome && browser.canGoBack()) || !isHome) {
+    BackHandler(enabled = assistantOpen || wevixOpen || wevixPublishInfo || (!isHome && browser.canGoBack()) || !isHome) {
         when {
+            wevixPublishInfo -> wevixPublishInfo = false
+            wevixOpen -> wevixOpen = false
             assistantOpen -> assistantOpen = false
             browser.canGoBack() -> browser.goBack()
             else -> { isHome = true; query = "" }
@@ -197,6 +205,9 @@ private fun NovixBrowser(browser: WebView) {
             }
             IconButton(onClick = { assistantOpen = true }, modifier = Modifier.size(38.dp)) {
                 Text("👾", fontSize = 22.sp)
+            }
+            TextButton(onClick = { wevixOpen = true }) {
+                Text("Wevix", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
             IconButton(onClick = { tabCount++ }, modifier = Modifier.size(38.dp)) {
                 Icon(Icons.Default.Add, contentDescription = "New tab", tint = Color.White)
@@ -269,6 +280,140 @@ private fun NovixBrowser(browser: WebView) {
             }
             AndroidView(factory = { browser }, modifier = Modifier.weight(1f).fillMaxWidth())
         }
+    }
+
+    if (wevixOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { wevixOpen = false },
+            containerColor = Panel,
+            contentColor = Color.White
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Brush.linearGradient(listOf(Accent, Blue, Cyan))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("W", color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp)
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column {
+                        Text("Wevix Website Maker", style = MaterialTheme.typography.titleLarge)
+                        Text("Build a website from NOVIX", color = Muted, fontSize = 12.sp)
+                    }
+                }
+                OutlinedTextField(
+                    value = websiteName,
+                    onValueChange = { websiteName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Website name") },
+                    placeholder = { Text("My awesome website") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF414052),
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                    )
+                )
+                OutlinedTextField(
+                    value = websiteDescription,
+                    onValueChange = { websiteDescription = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("What is your website about?") },
+                    placeholder = { Text("Describe what visitors will see…") },
+                    minLines = 2,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF414052),
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                    )
+                )
+                Text("Choose your address", color = Muted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(".com", ".org", ".wevix", "Custom").forEach { suffix ->
+                        FilterChip(
+                            selected = websiteDomainType == suffix,
+                            onClick = { websiteDomainType = suffix },
+                            label = { Text(suffix) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF34265A),
+                                selectedLabelColor = Color.White,
+                                labelColor = Muted
+                            )
+                        )
+                    }
+                }
+                if (websiteDomainType == "Custom") {
+                    OutlinedTextField(
+                        value = customDomain,
+                        onValueChange = { customDomain = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Your own domain") },
+                        placeholder = { Text("example.com") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF414052),
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                        )
+                    )
+                }
+                Text(
+                    "You can preview your site here. Public .com, .org and custom-domain publishing needs a hosting connection and domain registration.",
+                    color = Muted, fontSize = 12.sp
+                )
+                Button(
+                    onClick = {
+                        val title = websiteName.trim().ifBlank { "My Wevix Website" }
+                        val description = websiteDescription.trim().ifBlank { "Welcome to my website." }
+                        val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "my-site" }
+                        val domain = if (websiteDomainType == "Custom") customDomain.trim().ifBlank { "your-domain.com" }
+                                     else "$slug$websiteDomainType"
+                        fun esc(value: String) = value.replace("&", "&amp;").replace("<", "&lt;")
+                            .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+                        val html = """
+                            <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+                            <title>${esc(title)}</title><style>
+                            *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#080910;color:#f7f5ff;font-family:Arial,sans-serif;display:grid;place-items:center;padding:24px}
+                            main{max-width:760px;text-align:center;padding:48px 28px;border:1px solid #393052;border-radius:26px;background:linear-gradient(145deg,#171426,#101321);box-shadow:0 20px 80px #0008}
+                            h1{font-size:clamp(34px,8vw,64px);margin:0 0 18px;background:linear-gradient(90deg,#b36bff,#477bff,#42d8e8);color:transparent;background-clip:text}
+                            p{font-size:18px;line-height:1.7;color:#c5c2d6}.domain{margin-top:32px;color:#8f82b9;font-size:12px;letter-spacing:2px}
+                            </style></head><body><main><h1>${esc(title)}</h1><p>${esc(description)}</p><div class="domain">${esc(domain)} · BUILT WITH WEVIX</div></main></body></html>
+                        """.trimIndent()
+                        browser.loadDataWithBaseURL("https://wevix.local/", html, "text/html", "UTF-8", null)
+                        pageAddress = "wevix://preview/$domain"
+                        query = domain
+                        isHome = false
+                        wevixOpen = false
+                        keyboard?.hide()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                ) {
+                    Text("Create website preview")
+                }
+                OutlinedButton(
+                    onClick = { wevixPublishInfo = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+                ) {
+                    Text("Publish website")
+                }
+            }
+        }
+    }
+
+    if (wevixPublishInfo) {
+        AlertDialog(
+            onDismissRequest = { wevixPublishInfo = false },
+            containerColor = Panel,
+            title = { Text("Public publishing isn't connected yet") },
+            text = { Text("Wevix can create and preview your site in NOVIX. To make it appear on the public web with a .com, .org or your own domain, we still need to connect hosting and domain registration.") },
+            confirmButton = {
+                TextButton(onClick = { wevixPublishInfo = false }) { Text("Got it", color = Cyan) }
+            }
+        )
     }
 
     if (assistantOpen) {
