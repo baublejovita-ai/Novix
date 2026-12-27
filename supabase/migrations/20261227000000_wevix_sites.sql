@@ -16,14 +16,11 @@ create index if not exists wevix_sites_published_created_idx
 alter table public.wevix_sites enable row level security;
 
 drop policy if exists "Public can read published Wevix sites" on public.wevix_sites;
-create policy "Public can read published Wevix sites"
-  on public.wevix_sites for select to anon, authenticated
-  using (published = true);
-
 drop policy if exists "Owners can read their Wevix sites" on public.wevix_sites;
-create policy "Owners can read their Wevix sites"
-  on public.wevix_sites for select to authenticated
-  using ((select auth.uid()) = owner_id);
+drop policy if exists "Read published sites or own sites" on public.wevix_sites;
+create policy "Read published sites or own sites"
+  on public.wevix_sites for select to anon, authenticated
+  using (published = true or (select auth.uid()) = owner_id);
 
 drop policy if exists "Owners can create Wevix sites" on public.wevix_sites;
 create policy "Owners can create Wevix sites"
