@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NovixBrowser(browser: WebView, onExit: () -> Unit) {
     var address by remember { mutableStateOf("https://www.google.com") }
