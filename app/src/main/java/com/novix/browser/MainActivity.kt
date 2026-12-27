@@ -254,7 +254,7 @@ private fun NovixBrowser(browser: WebView) {
             raw.startsWith("www://", ignoreCase = true) -> "https://" + raw.substringAfter("://")
             raw.startsWith("https://") || raw.startsWith("http://") -> raw
             raw.contains(".") && !raw.contains(" ") -> "https://$raw"
-            else -> "https://www.google.com/search?q=" + java.net.URLEncoder.encode(raw, "UTF-8")
+            else -> "https://novix-wevix.onrender.com/search?q=" + java.net.URLEncoder.encode(raw, "UTF-8")
         }
         pageAddress = if (raw.startsWith("www://", ignoreCase = true)) raw else target
         query = pageAddress
@@ -360,7 +360,7 @@ private fun NovixBrowser(browser: WebView) {
                             Icon(Icons.Default.Search, contentDescription = "Go", tint = Cyan)
                         }
                     }
-                    Text("Powered by Google Search", color = Muted.copy(alpha = .7f), fontSize = 11.sp)
+                    Text("NOVIX Search · Wevix website index", color = Muted.copy(alpha = .7f), fontSize = 11.sp)
                 }
             }
         } else {
