@@ -259,6 +259,16 @@ private fun NovixBrowser(browser: WebView) {
     fun search(rawInput: String) {
         val raw = rawInput.trim()
         if (raw.isBlank()) return
+        val isWebAddress = raw.startsWith("www://", ignoreCase = true) ||
+            raw.startsWith("https://", ignoreCase = true) ||
+            raw.startsWith("http://", ignoreCase = true) ||
+            (raw.contains(".") && !raw.contains(" "))
+        if (!isWebAddress && signedInEmail.isBlank()) {
+            authStatus = "Sign in or create a NOVIX account to use NOVIX Search."
+            wevixOpen = true
+            keyboard?.hide()
+            return
+        }
         val target = when {
             raw.startsWith("www://", ignoreCase = true) -> { val address = raw.substringAfter("://").trimEnd('/'); if (address.endsWith(".wevix", true)) SupabaseApi.BASE + "/functions/v1/wevix?action=site&slug=" + java.net.URLEncoder.encode(address.substringBeforeLast(".wevix"), "UTF-8") else "https://" + address }
             raw.startsWith("https://") || raw.startsWith("http://") -> raw
@@ -458,7 +468,13 @@ private fun NovixBrowser(browser: WebView) {
                     )
                 )
                 OutlinedButton(
-                    onClick = { websiteFilePicker.launch(arrayOf("text/html", "application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                    onClick = {
+                        if (signedInEmail.isBlank()) {
+                            authStatus = "Sign in or create a NOVIX account before using Wevix."
+                        } else {
+                            websiteFilePicker.launch(arrayOf("text/html", "application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
                 ) {
@@ -502,6 +518,10 @@ private fun NovixBrowser(browser: WebView) {
                 )
                 Button(
                     onClick = {
+                        if (signedInEmail.isBlank()) {
+                            authStatus = "Sign in or create a NOVIX account before using Wevix."
+                            return@Button
+                        }
                         val title = websiteName.trim().ifBlank { "My Wevix Website" }
                         val description = websiteDescription.trim().ifBlank { "Welcome to my website." }
                         val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "my-site" }
