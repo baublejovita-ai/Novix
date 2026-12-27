@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "public, max-age=60",
           "X-Content-Type-Options": "nosniff",
-          "Content-Security-Policy": "default-src 'self' https: data: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-inline' https:; frame-ancestors 'none'",
+          "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups; default-src https: data: blob:; img-src https: data: blob:; style-src 'unsafe-inline' https:; script-src 'unsafe-inline' https:;"
         },
       });
     }
