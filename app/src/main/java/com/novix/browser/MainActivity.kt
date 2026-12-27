@@ -71,7 +71,6 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(android.graphics.Color.rgb(8, 9, 16))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 settings.forceDark = WebSettings.FORCE_DARK_ON
-                settings.algorithmicDarkeningAllowed = true
             }
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
