@@ -3,6 +3,7 @@ package com.novix.browser
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.net.Uri
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -375,6 +377,16 @@ private fun NovixBrowser(browser: WebView) {
                 IconButton(onClick = { browser.reload() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = Color.White)
                 }
+                if (pageAddress.startsWith("www://", ignoreCase = true)) {
+                    IconButton(onClick = {
+                        val externalUrl = "https://" + pageAddress.substringAfter("://").trimStart('/')
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
+                        }
+                    }) {
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = "Open Wevix site in another browser", tint = Cyan)
+                    }
+                }
                 Spacer(Modifier.weight(1f))
                 Text("$tabCount tab" + if (tabCount == 1) "" else "s", color = Muted, fontSize = 12.sp)
             }
@@ -470,7 +482,7 @@ private fun NovixBrowser(browser: WebView) {
                     )
                 }
                 Text(
-                    "NOVIX displays addresses as www://. The browser translates that format to HTTPS when opening a real domain. Public publishing needs connected hosting; .com, .org and custom domains also need registration. .wevix addresses need Wevix domain infrastructure before they can work on the public internet.",
+                    "Only websites created with Wevix use the www:// address style inside NOVIX. Other websites keep their normal addresses. When you open a Wevix address in another browser, NOVIX converts it to https://. Public publishing still needs connected hosting and a real registered domain; .wevix needs its own public domain infrastructure.",
                     color = Muted, fontSize = 12.sp
                 )
                 Button(
@@ -492,8 +504,8 @@ private fun NovixBrowser(browser: WebView) {
                             </style></head><body><main><h1>${esc(title)}</h1><p>${esc(description)}</p><div class="domain">${esc(domain)} · BUILT WITH WEVIX</div></main></body></html>
                         """.trimIndent()
                         browser.loadDataWithBaseURL("https://wevix.local/", html, "text/html", "UTF-8", null)
-                        pageAddress = "wevix://preview/$domain"
-                        query = "www://$domain"
+                        pageAddress = "www://$domain"
+                        query = pageAddress
                         isHome = false
                         wevixOpen = false
                         keyboard?.hide()
