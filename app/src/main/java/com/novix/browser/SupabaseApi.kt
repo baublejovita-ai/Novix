@@ -7,8 +7,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 object SupabaseApi {
-    const val BASE = "https://agsfokmlhyopxorvgodo.supabase.co"
-    private const val KEY = "sb_publishable_MiHpyQ49irE288EZnX2hmQ_GwoIgurI"
+    const val BASE = "https://iiarticgmkgjlinkbeiw.supabase.co"
+    private const val KEY = "sb_publishable_bC236SyEfQtxAZWh2xzHvg_myr_P3Lk"
     private const val PREFS = "novix_supabase_session"
 
     private fun request(path: String, method: String, body: JSONObject? = null, token: String? = null): JSONObject {
