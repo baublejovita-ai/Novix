@@ -2,6 +2,12 @@ package com.novix.browser
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+import java.util.zip.ZipInputStream
 import android.os.Build
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -140,8 +146,7 @@ private fun NovixBrowser(browser: WebView) {
     var websiteName by remember { mutableStateOf("") }
     var websiteDescription by remember { mutableStateOf("") }
     var websiteDomainType by remember { mutableStateOf(".wevix") }
-    var customDomain by remember { mutableStateOf("") }
-    var tabCount by remember { mutableIntStateOf(1) }
+NaN    var tabCount by remember { mutableIntStateOf(1) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -303,7 +308,7 @@ private fun NovixBrowser(browser: WebView) {
                     Spacer(Modifier.width(11.dp))
                     Column {
                         Text("Wevix Website Maker", style = MaterialTheme.typography.titleLarge)
-                        Text("Build a website from NOVIX", color = Muted, fontSize = 12.sp)
+                        Text("Build with AI or import your own site", color = Muted, fontSize = 12.sp)
                     }
                 }
                 OutlinedTextField(
@@ -330,6 +335,15 @@ private fun NovixBrowser(browser: WebView) {
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White
                     )
                 )
+                OutlinedButton(
+                    onClick = { websiteFilePicker.launch(arrayOf("text/html", "application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+                ) {
+                    Text("Upload HTML or ZIP")
+                }
+                Text("Import an .html file or a .zip containing your website. ZIP imports look for index.html and keep included assets.", color = Muted, fontSize = 11.sp)
+                if (importStatus.isNotBlank()) Text(importStatus, color = if (importStatus.startsWith("Import failed")) Color(0xFFFF9A9A) else Cyan, fontSize = 12.sp)
                 Text("Choose your address", color = Muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf(".com", ".org", ".wevix", "Custom").forEach { suffix ->
