@@ -241,6 +241,15 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
         }
     }
     val scope = rememberCoroutineScope()
+    val launchOAuth: (String) -> Unit = { provider ->
+        try {
+            val oauthIntent = Intent(Intent.ACTION_VIEW, Uri.parse(SupabaseApi.oauthUrl(provider)))
+            context.startActivity(oauthIntent)
+            authStatus = "Opening ${if (provider == "google") "Google" else "Apple"} sign-in…"
+        } catch (e: Exception) {
+            authStatus = e.message ?: "Could not open sign-in. Please try again."
+        }
+    }
     var importStatus by remember { mutableStateOf("") }
     val websiteFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -347,17 +356,18 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
                     Text("Sign in to sync your experience, use NOVIX Assistant and create with Wevix.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                     Spacer(Modifier.height(2.dp))
                     Button(
-                        enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = !authBusy, onClick = { launchOAuth("google") },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF292A36), disabledContentColor = Muted)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF171722), disabledContainerColor = Color(0xFF292A36), disabledContentColor = Muted)
                     ) { Text("Continue with Google", fontWeight = FontWeight.SemiBold) }
                     OutlinedButton(
-                        enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = !authBusy, onClick = { launchOAuth("apple") },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .15f)),
-                        colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = Muted)
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .22f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White, disabledContentColor = Muted)
                     ) { Text("Continue with Apple", fontWeight = FontWeight.SemiBold) }
-                    Text("Google and Apple sign-in aren't configured yet. Use email for now.", color = Color(0xFF9292A6), fontSize = 11.sp, lineHeight = 16.sp)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Divider(Modifier.weight(1f), color = Color.White.copy(alpha = .10f))
                         Text("  OR EMAIL  ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
