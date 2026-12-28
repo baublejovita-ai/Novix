@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
     private fun handleOAuthIntent(intent: Intent?) {
         val callback = intent?.data ?: return
         if (callback.scheme == "novix" && callback.host == "auth" && callback.path == "/callback") {
-            val message = runCatching { SupabaseApi.completeOAuth(this, callback) }
+            val message = runCatching { SupabaseApi.completeAuthCallback(this, callback) }
                 .fold({ it }, { "ERROR: " + (it.message ?: "Sign-in failed.") })
             val listener = oauthCallback
             if (listener != null) listener(message) else pendingOAuthResult = message
@@ -234,6 +234,8 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
             if (result.startsWith("ERROR: ")) authStatus = result.removePrefix("ERROR: ")
             else {
                 signedInEmail = SupabaseApi.email(context)
+                guestMode = false
+                accessPrefs.edit().putBoolean("guest_mode", false).apply()
                 authStatus = "Signed in as " + signedInEmail
             }
         }
@@ -314,16 +316,9 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
             Spacer(Modifier.height(28.dp))
             Text("Sign in to unlock the full experience", color = Color.White, fontSize = 16.sp)
             Spacer(Modifier.height(14.dp))
-            Button(onClick = {
-                authStatus = "Opening Google sign-in..."
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupabaseApi.oauthUrl("google")))) }
-                    .onFailure { authStatus = it.message ?: "Google sign-in unavailable." }
-            }, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text("Continue with Google") }
-            OutlinedButton(onClick = {
-                authStatus = "Opening Apple sign-in..."
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupabaseApi.oauthUrl("apple")))) }
-                    .onFailure { authStatus = it.message ?: "Apple sign-in unavailable." }
-            }, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("Continue with Apple") }
+            Button(enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black, disabledContainerColor = Color(0xFF30303A), disabledContentColor = Muted)) { Text("Continue with Google") }
+            OutlinedButton(enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White, disabledContentColor = Muted)) { Text("Continue with Apple") }
+            Text("Google and Apple sign-in are not enabled in Supabase yet. Email sign-in is available.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text("OR USE EMAIL", color = Muted, fontSize = 11.sp)
             OutlinedTextField(value = authEmail, onValueChange = { authEmail = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
             OutlinedTextField(value = authPassword, onValueChange = { authPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
@@ -360,7 +355,17 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
                 accessPrefs.edit().putBoolean("guest_mode", true).apply()
                 authStatus = ""
             }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Continue as Guest", color = Cyan, fontWeight = FontWeight.Bold) }
-            if (authStatus.isNotBlank()) Text(authStatus, color = Color(0xFFFFC58A), fontSize = 12.sp)
+            if (authStatus.isNotBlank()) Text(authStatus, color = Color(0xFFFFC58A), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (authStatus.contains("confirmation", ignoreCase = true) || authStatus.contains("not confirmed", ignoreCase = true)) {
+                TextButton(enabled = !authBusy, onClick = {
+                    authBusy = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.resendSignupConfirmation(authEmail.trim()) } }
+                        authBusy = false
+                        authStatus = result.getOrElse { it.message ?: "Could not resend confirmation email." }
+                    }
+                }) { Text(if (authBusy) "Sending..." else "Resend confirmation email", color = Cyan) }
+            }
             Text("Guest access is limited. Sign in to unlock NOVIX.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         return
@@ -445,6 +450,13 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
             TextButton(onClick = { if (guestMode) accessNotice = "Wevix is unavailable in Guest mode. Log in to unlock website creation and publishing." else wevixOpen = true }) {
                 Text("Wevix", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
+            if (guestMode) {
+                TextButton(onClick = {
+                    guestMode = false
+                    accessPrefs.edit().putBoolean("guest_mode", false).apply()
+                    authStatus = ""
+                }) { Text("Sign in", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+            }
             IconButton(onClick = { tabCount++ }, modifier = Modifier.size(38.dp)) {
                 Icon(Icons.Default.Add, contentDescription = "New tab", tint = Color.White)
             }
@@ -494,7 +506,7 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
                             Icon(Icons.Default.Search, contentDescription = "Go", tint = Cyan)
                         }
                     }
-                    Text("NOVIX Search · Wevix website index", color = Muted.copy(alpha = .7f), fontSize = 11.sp)
+                    Text("NOVIX Search · Published Wevix websites", color = Muted.copy(alpha = .7f), fontSize = 11.sp)
                 }
             }
         } else {
