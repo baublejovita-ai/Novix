@@ -73,6 +73,7 @@ private fun WevixApp() {
     var sites by remember { mutableStateOf(emptyList<SupabaseApi.PublishedSite>()) }
     var loaded by remember { mutableStateOf(false) }
     var awaitingConfirmation by remember { mutableStateOf(false) }
+    var otpCode by remember { mutableStateOf("") }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -104,18 +105,35 @@ private fun WevixApp() {
                     Brand()
                     if (awaitingConfirmation) {
                         Text("Check your inbox", fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                        Text("Your account was created. Confirm your email using the link from Supabase, then return here to sign in.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+                        Text("We sent a 6-digit code to $emailInput. Enter it below to confirm your account — no browser link needed.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+                        Input("6-digit email code", otpCode, { otpCode = it.filter(Char::isDigit).take(6) }, "123456")
                         Button(onClick = {
+                            busy = true
+                            scope.launch {
+                                val r = withContext(Dispatchers.IO) { runCatching { SupabaseApi.verifySignupOtp(context, emailInput.trim(), otpCode) } }
+                                busy = false
+                                r.onSuccess { message ->
+                                    email = SupabaseApi.email(context)
+                                    status = message
+                                    awaitingConfirmation = false
+                                    loaded = false
+                                    refreshSites()
+                                }.onFailure { status = it.message ?: "That code could not be verified." }
+                            }
+                        }, enabled = !busy && otpCode.length == 6, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                            Text(if (busy) "Checking code…" else "Verify email")
+                        }
+                        OutlinedButton(onClick = {
                             busy = true
                             scope.launch {
                                 val r = withContext(Dispatchers.IO) { runCatching { SupabaseApi.resendSignupConfirmation(emailInput.trim()) } }
                                 busy = false
-                                r.onSuccess { status = it }.onFailure { status = it.message ?: "Could not resend confirmation email." }
+                                r.onSuccess { status = it }.onFailure { status = it.message ?: "Could not resend code." }
                             }
-                        }, enabled = !busy && emailInput.contains("@"), modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-                            Text(if (busy) "Please wait…" else "Resend confirmation email")
+                        }, enabled = !busy && emailInput.contains("@"), modifier = Modifier.fillMaxWidth()) {
+                            Text("Resend 6-digit code")
                         }
-                        TextButton(onClick = { awaitingConfirmation = false; signUp = false; status = "" }, modifier = Modifier.fillMaxWidth()) { Text("Back to sign in", color = Aqua) }
+                        TextButton(onClick = { awaitingConfirmation = false; signUp = false; otpCode = ""; status = "" }, modifier = Modifier.fillMaxWidth()) { Text("Back to sign in", color = Aqua) }
                         if (status.isNotBlank()) Text(status, color = Muted, fontSize = 12.sp)
                     } else {
                     Text("Make the internet yours.", fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
