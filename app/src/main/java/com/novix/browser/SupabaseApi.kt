@@ -11,6 +11,25 @@ object SupabaseApi {
     const val BASE = "https://iiarticgmkgjlinkbeiw.supabase.co"
     private const val KEY = "sb_publishable_bC236SyEfQtxAZWh2xzHvg_myr_P3Lk"
     private const val PREFS = "novix_supabase_session"
+    private const val APP_REDIRECT = "novix://auth/callback"
+
+    private class ApiException(
+        val statusCode: Int,
+        val errorCode: String?,
+        message: String
+    ) : IllegalStateException(message)
+
+    private fun friendlyError(code: String?, message: String, status: Int): String {
+        return when (code) {
+            "email_not_confirmed" -> "Your email is not confirmed yet. Open the NOVIX confirmation email, tap its link, then sign in again."
+            "invalid_credentials" -> "Email or password is incorrect. If you just created the account, confirm your email first."
+            "over_email_send_rate_limit" -> "Supabase is temporarily limiting confirmation emails. Wait about 60 seconds before requesting another email."
+            "user_already_exists", "email_exists" -> "An account with this email already exists. Choose Sign in instead."
+            "weak_password" -> "Choose a stronger password with at least 6 characters."
+            "signup_disabled" -> "Account creation is currently disabled in Supabase."
+            else -> message.ifBlank { "Supabase request failed ($status)." }
+        }
+    }
 
     private fun request(path: String, method: String, body: JSONObject? = null, token: String? = null): JSONObject {
         val connection = (URL(BASE + path).openConnection() as HttpURLConnection).apply {
@@ -25,14 +44,17 @@ object SupabaseApi {
         }
         try {
             if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val result = if (text.isBlank()) JSONObject() else JSONObject(text)
-            if (connection.responseCode !in 200..299) {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val result = runCatching { if (responseText.isBlank()) JSONObject() else JSONObject(responseText) }
+                .getOrElse { JSONObject().put("message", responseText.take(500)) }
+            if (status !in 200..299) {
+                val code = result.optString("code").ifBlank { result.optString("error_code") }.ifBlank { null }
                 val message = result.optString("msg").ifBlank {
-                    result.optString("message").ifBlank { result.optString("error_description").ifBlank { "Request failed (" + connection.responseCode + ")" } }
+                    result.optString("message").ifBlank { result.optString("error_description").ifBlank { result.optString("error") } }
                 }
-                throw IllegalStateException(message)
+                throw ApiException(status, code, friendlyError(code, message, status))
             }
             return result
         } finally {
@@ -41,15 +63,26 @@ object SupabaseApi {
     }
 
     fun authenticate(context: Context, email: String, password: String, signUp: Boolean): String {
-        val path = if (signUp) "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
+        require(email.contains("@")) { "Enter a valid email address." }
+        require(password.length >= 6) { "Password must contain at least 6 characters." }
+        val redirect = URLEncoder.encode(APP_REDIRECT, "UTF-8")
+        val path = if (signUp) "/auth/v1/signup?redirect_to=$redirect" else "/auth/v1/token?grant_type=password"
         val result = request(path, "POST", JSONObject().put("email", email).put("password", password))
         val token = result.optString("access_token")
         if (token.isNotBlank()) {
             saveSession(context, result, email)
             return "Signed in as $email"
         }
-        if (signUp) return "Account created. Check your email to confirm it, then sign in."
-        throw IllegalStateException("No session was returned. Check your email confirmation.")
+        if (signUp) return "Account created. Check your email and tap the NOVIX confirmation link before signing in."
+        throw IllegalStateException("Supabase did not return a sign-in session. Confirm your email and try again.")
+    }
+
+    fun resendSignupConfirmation(email: String): String {
+        require(email.contains("@")) { "Enter the email address used to create your account." }
+        val redirect = URLEncoder.encode(APP_REDIRECT, "UTF-8")
+        request("/auth/v1/resend?redirect_to=$redirect", "POST",
+            JSONObject().put("type", "signup").put("email", email))
+        return "Confirmation email requested. Check your inbox and spam folder."
     }
 
     private fun saveSession(context: Context, result: JSONObject, email: String) {
@@ -82,10 +115,29 @@ object SupabaseApi {
     fun oauthUrl(provider: String): String {
         require(provider == "google" || provider == "apple") { "Unsupported sign-in provider." }
         return "$BASE/auth/v1/authorize?provider=$provider&redirect_to=" +
-            URLEncoder.encode("novix://auth/callback", "UTF-8")
+            URLEncoder.encode(APP_REDIRECT, "UTF-8")
     }
 
-    fun completeOAuth(context: Context, callback: android.net.Uri): String {
+    fun completeAuthCallback(context: Context, callback: android.net.Uri): String {
+        val error = callback.getQueryParameter("error_description") ?: callback.getQueryParameter("error")
+        if (!error.isNullOrBlank()) throw IllegalStateException(error.replace('+', ' '))
+        val tokenHash = callback.getQueryParameter("token_hash")
+        if (!tokenHash.isNullOrBlank()) {
+            val type = callback.getQueryParameter("type").orEmpty()
+            require(type in setOf("signup", "email", "magiclink", "recovery", "invite", "email_change")) {
+                "Unsupported email confirmation link."
+            }
+            val result = request("/auth/v1/verify", "POST",
+                JSONObject().put("token_hash", tokenHash).put("type", type))
+            val user = result.optJSONObject("user")
+            val email = user?.optString("email").orEmpty()
+            if (result.optString("access_token").isNotBlank()) saveSession(context, result, email)
+            return email
+        }
+        return completeOAuth(context, callback)
+    }
+
+    private fun completeOAuth(context: Context, callback: android.net.Uri): String {
         val params = android.net.Uri.parse("https://novix.local/?${callback.fragment.orEmpty()}")
         val error = params.getQueryParameter("error_description") ?: params.getQueryParameter("error")
         if (!error.isNullOrBlank()) throw IllegalStateException(error.replace('+', ' '))
