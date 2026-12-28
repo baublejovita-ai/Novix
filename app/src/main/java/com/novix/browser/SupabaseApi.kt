@@ -171,6 +171,33 @@ object SupabaseApi {
         return result.optString("url").ifBlank { throw IllegalStateException("The server did not return a website URL.") }
     }
 
+
+    data class PublishedSite(
+        val title: String,
+        val description: String,
+        val slug: String,
+        val url: String,
+        val updatedAt: String
+    )
+
+    fun mySites(context: Context): List<PublishedSite> {
+        val sessionToken = token(context) ?: throw IllegalStateException("Sign in to view your websites.")
+        val result = request("/functions/v1/wevix?action=mine", "GET", token = sessionToken)
+        val sites = result.optJSONArray("sites") ?: org.json.JSONArray()
+        return buildList {
+            for (index in 0 until sites.length()) {
+                val site = sites.optJSONObject(index) ?: continue
+                add(PublishedSite(
+                    title = site.optString("title"),
+                    description = site.optString("description"),
+                    slug = site.optString("slug"),
+                    url = site.optString("url"),
+                    updatedAt = site.optString("updated_at")
+                ))
+            }
+        }
+    }
+
     fun searchUrl(query: String): String =
         "$BASE/functions/v1/wevix?action=search&q=" + URLEncoder.encode(query, "UTF-8")
 }
