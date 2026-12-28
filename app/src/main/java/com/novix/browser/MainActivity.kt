@@ -356,7 +356,7 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
                 authStatus = ""
             }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Continue as Guest", color = Cyan, fontWeight = FontWeight.Bold) }
             if (authStatus.isNotBlank()) Text(authStatus, color = Color(0xFFFFC58A), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            if (authStatus.startsWith("Account created.", ignoreCase = true) || authStatus.contains("not confirmed", ignoreCase = true) || authStatus.startsWith("Confirmation email requested.", ignoreCase = true)) {
+            if (authStatus.startsWith("Account created.", ignoreCase = true) || authStatus.contains("not confirmed", ignoreCase = true)) {
                 TextButton(enabled = !authBusy, onClick = {
                     authBusy = true
                     scope.launch {
