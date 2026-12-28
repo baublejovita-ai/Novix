@@ -308,65 +308,149 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
     val keyboard = LocalSoftwareKeyboardController.current
 
     if (signedInEmail.isBlank() && !guestMode) {
-        Column(Modifier.fillMaxSize().background(Night).padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            NovixMark(Modifier.size(104.dp))
-            Spacer(Modifier.height(18.dp))
-            Text("NOVIX", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
-            Text("Your browser. Your world.", color = Muted, fontSize = 14.sp)
-            Spacer(Modifier.height(28.dp))
-            Text("Sign in to unlock the full experience", color = Color.White, fontSize = 16.sp)
-            Spacer(Modifier.height(14.dp))
-            Button(enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black, disabledContainerColor = Color(0xFF30303A), disabledContentColor = Muted)) { Text("Continue with Google") }
-            OutlinedButton(enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White, disabledContentColor = Muted)) { Text("Continue with Apple") }
-            Text("Google and Apple sign-in are not enabled in Supabase yet. Email sign-in is available.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Text("OR USE EMAIL", color = Muted, fontSize = 11.sp)
-            OutlinedTextField(value = authEmail, onValueChange = { authEmail = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
-            OutlinedTextField(value = authPassword, onValueChange = { authPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !authBusy && authEmail.contains("@") && authPassword.length >= 6, modifier = Modifier.weight(1f), onClick = {
-                    authBusy = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.authenticate(context, authEmail.trim(), authPassword, false) } }
-                        authBusy = false
-                        authStatus = result.getOrElse { it.message ?: "Sign in failed." }
-                        if (result.isSuccess && SupabaseApi.token(context) != null) {
-                            signedInEmail = SupabaseApi.email(context).ifBlank { authEmail.trim() }
-                            guestMode = false
-                            accessPrefs.edit().putBoolean("guest_mode", false).apply()
-                        }
-                    }
-                }) { Text("Sign in") }
-                OutlinedButton(enabled = !authBusy && authEmail.contains("@") && authPassword.length >= 6, modifier = Modifier.weight(1f), onClick = {
-                    authBusy = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.authenticate(context, authEmail.trim(), authPassword, true) } }
-                        authBusy = false
-                        authStatus = result.getOrElse { it.message ?: "Account creation failed." }
-                        if (result.isSuccess && SupabaseApi.token(context) != null) {
-                            signedInEmail = SupabaseApi.email(context).ifBlank { authEmail.trim() }
-                            guestMode = false
-                            accessPrefs.edit().putBoolean("guest_mode", false).apply()
-                        }
-                    }
-                }) { Text("Create account") }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF090A13), Color(0xFF15102B), Color(0xFF090D19))
+                )
+            )
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(Brush.radialGradient(listOf(Color(0x558A5CFF), Color.Transparent)), radius = size.width * .72f, center = Offset(size.width * .92f, size.height * .08f))
+                drawCircle(Brush.radialGradient(listOf(Color(0x33477BFF), Color.Transparent)), radius = size.width * .65f, center = Offset(size.width * .02f, size.height * .82f))
             }
-            TextButton(onClick = {
-                guestMode = true
-                accessPrefs.edit().putBoolean("guest_mode", true).apply()
-                authStatus = ""
-            }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Continue as Guest", color = Cyan, fontWeight = FontWeight.Bold) }
-            if (authStatus.isNotBlank()) Text(authStatus, color = Color(0xFFFFC58A), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            if (authStatus.startsWith("Account created.", ignoreCase = true) || authStatus.contains("not confirmed", ignoreCase = true)) {
-                TextButton(enabled = !authBusy, onClick = {
-                    authBusy = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.resendSignupConfirmation(authEmail.trim()) } }
-                        authBusy = false
-                        authStatus = result.getOrElse { it.message ?: "Could not resend confirmation email." }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 30.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(18.dp))
+                Box(
+                    Modifier.size(94.dp).clip(RoundedCornerShape(29.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFB36BFF), Blue, Cyan)))
+                        .border(1.dp, Color.White.copy(alpha = .24f), RoundedCornerShape(29.dp)),
+                    contentAlignment = Alignment.Center
+                ) { NovixMark(Modifier.size(58.dp)) }
+                Spacer(Modifier.height(19.dp))
+                Text("NOVIX", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("A better way to explore.", color = Color(0xFFB8B5C9), fontSize = 14.sp)
+                Spacer(Modifier.height(28.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                        .background(Color(0xE8171826))
+                        .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(28.dp))
+                        .padding(21.dp),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    Text("YOUR WORLD, ONE TAP AWAY", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("Unlock the full NOVIX experience", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                    Text("Sign in to sync your experience, use NOVIX Assistant and create with Wevix.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Button(
+                        enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF292A36), disabledContentColor = Muted)
+                    ) { Text("Continue with Google", fontWeight = FontWeight.SemiBold) }
+                    OutlinedButton(
+                        enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .15f)),
+                        colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = Muted)
+                    ) { Text("Continue with Apple", fontWeight = FontWeight.SemiBold) }
+                    Text("Google and Apple sign-in aren't configured yet. Use email for now.", color = Color(0xFF9292A6), fontSize = 11.sp, lineHeight = 16.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Divider(Modifier.weight(1f), color = Color.White.copy(alpha = .10f))
+                        Text("  OR EMAIL  ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Divider(Modifier.weight(1f), color = Color.White.copy(alpha = .10f))
                     }
-                }) { Text(if (authBusy) "Sending..." else "Resend confirmation email", color = Cyan) }
+                    OutlinedTextField(
+                        value = authEmail, onValueChange = { authEmail = it }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Email address") }, singleLine = true, shape = RoundedCornerShape(15.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF39394B),
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
+                            cursorColor = Cyan
+                        )
+                    )
+                    OutlinedTextField(
+                        value = authPassword, onValueChange = { authPassword = it }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Password") }, singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF39394B),
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
+                            cursorColor = Cyan
+                        )
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            enabled = !authBusy && authEmail.contains("@") && authPassword.length >= 6,
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(15.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, disabledContainerColor = Color(0xFF39324E)),
+                            onClick = {
+                                authBusy = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.authenticate(context, authEmail.trim(), authPassword, false) } }
+                                    authBusy = false
+                                    authStatus = result.getOrElse { it.message ?: "Sign in failed." }
+                                    if (result.isSuccess && SupabaseApi.token(context) != null) {
+                                        signedInEmail = SupabaseApi.email(context).ifBlank { authEmail.trim() }
+                                        guestMode = false
+                                        accessPrefs.edit().putBoolean("guest_mode", false).apply()
+                                    }
+                                }
+                            }
+                        ) { Text(if (authBusy) "Please wait…" else "Sign in", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(
+                            enabled = !authBusy && authEmail.contains("@") && authPassword.length >= 6,
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(15.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = .65f)),
+                            onClick = {
+                                authBusy = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.authenticate(context, authEmail.trim(), authPassword, true) } }
+                                    authBusy = false
+                                    authStatus = result.getOrElse { it.message ?: "Account creation failed." }
+                                    if (result.isSuccess && SupabaseApi.token(context) != null) {
+                                        signedInEmail = SupabaseApi.email(context).ifBlank { authEmail.trim() }
+                                        guestMode = false
+                                        accessPrefs.edit().putBoolean("guest_mode", false).apply()
+                                    }
+                                }
+                            }
+                        ) { Text("Create account", fontWeight = FontWeight.SemiBold) }
+                    }
+                    if (authStatus.isNotBlank()) {
+                        Text(authStatus, color = if (authStatus.startsWith("Signed in")) Cyan else Color(0xFFFFC58A), fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                    if (authStatus.startsWith("Account created.", ignoreCase = true) || authStatus.contains("not confirmed", ignoreCase = true)) {
+                        TextButton(enabled = !authBusy, onClick = {
+                            authBusy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runCatching { SupabaseApi.resendSignupConfirmation(authEmail.trim()) } }
+                                authBusy = false
+                                authStatus = result.getOrElse { it.message ?: "Could not resend confirmation email." }
+                            }
+                        }) { Text(if (authBusy) "Sending…" else "Resend confirmation email", color = Cyan) }
+                    }
+                    TextButton(
+                        onClick = {
+                            guestMode = true
+                            accessPrefs.edit().putBoolean("guest_mode", true).apply()
+                            authStatus = ""
+                        },
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) { Text("Continue as Guest  →", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                    Text("Guest mode has limited access. You can sign in later.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("PRIVATE BY DESIGN  •  POWERED BY NOVIX", color = Color(0xFF686A80), fontSize = 9.sp, letterSpacing = 1.2.sp)
             }
-            Text("Guest access is limited. Sign in to unlock NOVIX.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         return
     }
@@ -463,52 +547,120 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
         }
 
         if (isHome) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(
+                Brush.verticalGradient(listOf(Color(0xFF0B0C16), Night, Color(0xFF0A101C)))
+            )) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(Brush.radialGradient(listOf(Color(0x338A5CFF), Color.Transparent)), radius = size.width * .78f, center = Offset(size.width * .9f, size.height * .12f))
+                    drawCircle(Brush.radialGradient(listOf(Color(0x22477BFF), Color.Transparent)), radius = size.width * .7f, center = Offset(size.width * .05f, size.height * .8f))
+                }
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    NovixMark(Modifier.size(100.dp))
-                    Text(
-                        "NOVIX",
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 5.sp,
-                        color = Color.White
-                    )
-                    Text("Explore the web your way.", color = Muted, fontSize = 14.sp)
-                    Row(
-                        Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp))
-                            .background(Panel).border(
-                                1.dp,
-                                Brush.horizontalGradient(listOf(Accent, Blue, Cyan)),
-                                RoundedCornerShape(18.dp)
-                            ).padding(horizontal = 15.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (guestMode) "WELCOME, GUEST" else "WELCOME BACK", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                            Text("Explore without limits.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Accent, Blue, Cyan)))
+                                .border(1.dp, Color.White.copy(alpha = .25f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) { NovixMark(Modifier.size(26.dp)) }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF282044), Color(0xFF171D36), Color(0xFF102536))))
+                            .border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(28.dp))
+                            .padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Icon(Icons.Default.Search, contentDescription = "Search", tint = Accent)
-                        Spacer(Modifier.width(10.dp))
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { search(query) }),
-                            decorationBox = { inner ->
-                                if (query.isEmpty()) Text("Search the web", color = Muted, fontSize = 15.sp)
-                                inner()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("NOVIX", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("BROWSER", color = Color.White.copy(alpha = .6f), fontSize = 9.sp, letterSpacing = 1.5.sp)
+                        }
+                        Text("The web,\nreimagined.", color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Search, discover and build your own corner of the internet.", color = Color(0xFFC5C4D8), fontSize = 13.sp, lineHeight = 19.sp)
+                        Row(
+                            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(17.dp))
+                                .background(Color(0xFF0D0E19).copy(alpha = .92f))
+                                .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(17.dp))
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Search, contentDescription = "Search", tint = Cyan)
+                            Spacer(Modifier.width(10.dp))
+                            BasicTextField(
+                                value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { search(query) }),
+                                decorationBox = { inner ->
+                                    if (query.isEmpty()) Text("Search or enter a website", color = Color(0xFF85879C), fontSize = 14.sp)
+                                    inner()
+                                }
+                            )
+                            IconButton(onClick = { search(query) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.ArrowForward, contentDescription = "Go", tint = Color.White)
                             }
-                        )
-                        IconButton(onClick = { search(query) }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Search, contentDescription = "Go", tint = Cyan)
+                        }
+                        Text("POWERED BY NOVIX SEARCH", color = Color.White.copy(alpha = .48f), fontSize = 9.sp, letterSpacing = 1.2.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Your shortcuts", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("QUICK ACCESS", color = Muted, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("YouTube" to "▶", "Wikipedia" to "W", "Roblox" to "R").forEach { item ->
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                    .background(Color(0xFF171824))
+                                    .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(18.dp))
+                                    .clickable { search(item.first) }.padding(vertical = 17.dp, horizontal = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(item.second, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text(item.first, color = Color(0xFFD8D7E5), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
-                    Text("NOVIX Search · Published Wevix websites", color = Muted.copy(alpha = .7f), fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                .background(Color(0xFF151622)).border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(20.dp))
+                                .clickable { if (guestMode) accessNotice = "NOVIX Assistant is unavailable in Guest mode. Sign in to unlock AI." else assistantOpen = true }
+                                .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("👾", fontSize = 22.sp)
+                            Text("NOVIX Assistant", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Your AI companion", color = Muted, fontSize = 10.sp)
+                        }
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                .background(Color(0xFF151622)).border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(20.dp))
+                                .clickable { if (guestMode) accessNotice = "Wevix is unavailable in Guest mode. Sign in to unlock website creation." else wevixOpen = true }
+                                .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("✦", color = Cyan, fontSize = 23.sp)
+                            Text("Wevix Studio", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Create a website", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                    if (guestMode) {
+                        Text("GUEST MODE  ·  Some websites and features are locked", color = Color(0xFFFFD18A), fontSize = 10.sp, letterSpacing = .5.sp)
+                    } else {
+                        Text("SIGNED IN  ·  ${signedInEmail}", color = Color(0xFF7F8197), fontSize = 10.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
             }
+
         } else {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 1.dp),
