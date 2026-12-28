@@ -77,6 +77,8 @@ private fun WevixApp() {
         }
     }
 
+    LaunchedEffect(email) { if (email.isNotBlank() && !loaded) refreshSites() }
+
     MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = CardBg, primary = Violet)) {
         if (email.isBlank()) {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF21183B), Bg, Color(0xFF122334)))).padding(22.dp), contentAlignment = Alignment.Center) {
