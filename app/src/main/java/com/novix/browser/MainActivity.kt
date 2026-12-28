@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     val destination = request?.url ?: return false
                     val host = destination.host.orEmpty().lowercase()
                     val guest = getSharedPreferences("novix_access", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false)
-                    val restricted = listOf("youtube.com", "youtu.be", "netflix.com", "roblox.com", "wikipedia.org", "y8.com", "duckmath.org")
+                    val restricted = listOf("youtube.com", "youtu.be", "netflix.com", "roblox.com", "wikipedia.org", "y8.com", "duckmath.org", "duckmath.com")
                     if (guest && restricted.any { host == it || host.endsWith(".$it") }) {
                         val html = "<html><body style='margin:0;background:#080910;color:white;font-family:Arial;display:grid;place-items:center;min-height:100vh;text-align:center'><main><h1 style='color:#a98aff'>Unavailable</h1><p>Log in to unlock this website.</p><p>Guest access is limited.</p></main></body></html>"
                         view?.loadDataWithBaseURL("https://novix.local/unavailable", html, "text/html", "UTF-8", null)
@@ -375,7 +375,7 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
             raw.contains(".") && !raw.contains(" ") -> "https://$raw"
             else -> SupabaseApi.searchUrl(raw)
         }
-        val restrictedHosts = listOf("youtube.com", "youtu.be", "netflix.com", "roblox.com", "wikipedia.org", "y8.com", "duckmath.org")
+        val restrictedHosts = listOf("youtube.com", "youtu.be", "netflix.com", "roblox.com", "wikipedia.org", "y8.com", "duckmath.org", "duckmath.com")
         val host = runCatching { Uri.parse(target).host.orEmpty().lowercase() }.getOrDefault("")
         if (guestMode && restrictedHosts.any { host == it || host.endsWith(".$it") }) {
             val blocked = "<html><body style='margin:0;background:#080910;color:white;font-family:Arial;display:grid;place-items:center;min-height:100vh;text-align:center'><main><h1 style='color:#a98aff'>Unavailable</h1><p>Log in to unlock this website.</p><p>Guest access is limited.</p></main></body></html>"
