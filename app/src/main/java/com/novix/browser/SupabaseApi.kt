@@ -23,7 +23,7 @@ object SupabaseApi {
         return when (code) {
             "email_not_confirmed" -> "Your email is not confirmed yet. Enter the 6-digit code sent to your inbox."
             "invalid_credentials" -> "Email or password is incorrect. If you just created the account, confirm your email first."
-            "over_email_send_rate_limit" -> "Supabase is temporarily limiting confirmation emails. Wait about 60 seconds before requesting another email."
+            "over_email_send_rate_limit" -> "Too many confirmation emails were requested. Please wait for Supabase’s email limit to reset before trying again."
             "user_already_exists", "email_exists" -> "An account with this email already exists. Choose Sign in instead."
             "weak_password" -> "Choose a stronger password with at least 6 characters."
             "signup_disabled" -> "Account creation is currently disabled in Supabase."
