@@ -74,6 +74,11 @@ private fun WevixApp() {
     var loaded by remember { mutableStateOf(false) }
     var awaitingConfirmation by remember { mutableStateOf(false) }
     var otpCode by remember { mutableStateOf("") }
+    var helpMode by remember { mutableStateOf(false) }
+    var recoveryCodeSent by remember { mutableStateOf(false) }
+    var recoveryVerified by remember { mutableStateOf(false) }
+    var recoveryCode by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -103,7 +108,86 @@ private fun WevixApp() {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF21183B), Bg, Color(0xFF122334)))).padding(22.dp), contentAlignment = Alignment.Center) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(CardBg).border(1.dp, Stroke, RoundedCornerShape(28.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Brand()
-                    if (awaitingConfirmation) {
+                    if (helpMode) {
+                        Text("Need help logging in?", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (recoveryVerified) "Your email is verified. Choose a new password for your Wevix account."
+                            else if (recoveryCodeSent) "Enter the 6-digit recovery code sent to $emailInput."
+                            else "Enter your account email and we'll send a password-reset code if an account matches.",
+                            color = Muted, fontSize = 14.sp, lineHeight = 21.sp
+                        )
+                        if (!recoveryCodeSent) {
+                            Input("Email address", emailInput, { emailInput = it }, "you@example.com")
+                            Button(onClick = {
+                                busy = true
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { SupabaseApi.sendPasswordRecoveryCode(emailInput.trim()) } }
+                                    busy = false
+                                    r.onSuccess { status = it; recoveryCodeSent = true }
+                                        .onFailure { status = it.message ?: "Could not request a reset code." }
+                                }
+                            }, enabled = !busy && emailInput.contains("@"), modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                                Text(if (busy) "Sending…" else "Send recovery code")
+                            }
+                        } else if (!recoveryVerified) {
+                            Input("6-digit recovery code", recoveryCode, { recoveryCode = it.filter(Char::isDigit).take(6) }, "123456")
+                            Button(onClick = {
+                                busy = true
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { SupabaseApi.verifyPasswordRecoveryCode(context, emailInput.trim(), recoveryCode) } }
+                                    busy = false
+                                    r.onSuccess { status = it; recoveryVerified = true }
+                                        .onFailure { status = it.message ?: "That recovery code could not be verified." }
+                                }
+                            }, enabled = !busy && recoveryCode.length == 6, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                                Text(if (busy) "Checking code…" else "Verify recovery code")
+                            }
+                            OutlinedButton(onClick = {
+                                busy = true
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { SupabaseApi.sendPasswordRecoveryCode(emailInput.trim()) } }
+                                    busy = false
+                                    r.onSuccess { status = it }.onFailure { status = it.message ?: "Could not resend recovery code." }
+                                }
+                            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Resend code") }
+                        } else {
+                            Input("New password", newPassword, { newPassword = it }, "At least 8 characters", true)
+                            Button(onClick = {
+                                busy = true
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val message = SupabaseApi.updateRecoveredPassword(context, newPassword)
+                                            SupabaseApi.signOut(context)
+                                            message
+                                        }
+                                    }
+                                    busy = false
+                                    r.onSuccess {
+                                        helpMode = false
+                                        recoveryCodeSent = false
+                                        recoveryVerified = false
+                                        recoveryCode = ""
+                                        newPassword = ""
+                                        password = ""
+                                        signUp = false
+                                        status = it
+                                    }.onFailure { status = it.message ?: "Could not update your password." }
+                                }
+                            }, enabled = !busy && newPassword.length >= 8, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                                Text(if (busy) "Updating…" else "Save new password")
+                            }
+                        }
+                        if (status.isNotBlank()) Text(status, color = Muted, fontSize = 12.sp)
+                        TextButton(onClick = {
+                            helpMode = false
+                            recoveryCodeSent = false
+                            recoveryVerified = false
+                            recoveryCode = ""
+                            newPassword = ""
+                            status = ""
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Back to sign in", color = Aqua) }
+                    } else if (awaitingConfirmation) {
                         Text("Check your inbox", fontSize = 27.sp, fontWeight = FontWeight.Bold)
                         Text("We sent a 6-digit code to $emailInput. Enter it below to confirm your account — no browser link needed.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
                         Input("6-digit email code", otpCode, { otpCode = it.filter(Char::isDigit).take(6) }, "123456")
@@ -153,6 +237,11 @@ private fun WevixApp() {
                         }
                     }, enabled = !busy && emailInput.contains("@") && password.length >= 6, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
                         Text(if (busy) "Please wait…" else if (signUp) "Create free account" else "Sign in", fontWeight = FontWeight.Bold)
+                    }
+                    if (!signUp) {
+                        TextButton(onClick = { helpMode = true; recoveryCodeSent = false; recoveryVerified = false; recoveryCode = ""; status = "" }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Need help logging in?", color = Aqua)
+                        }
                     }
                     TextButton(onClick = { signUp = !signUp; status = "" }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (signUp) "Already have an account? Sign in" else "New to Wevix? Create an account", color = Aqua)
