@@ -154,6 +154,22 @@ private fun WevixApp() {
                     }, enabled = !busy && emailInput.contains("@") && password.length >= 6, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
                         Text(if (busy) "Please wait…" else if (signUp) "Create free account" else "Sign in", fontWeight = FontWeight.Bold)
                     }
+                    if (signUp) {
+                        OutlinedButton(onClick = {
+                            busy = true
+                            scope.launch {
+                                val r = withContext(Dispatchers.IO) { runCatching { SupabaseApi.resendSignupConfirmation(emailInput.trim()) } }
+                                busy = false
+                                r.onSuccess {
+                                    status = it
+                                    awaitingConfirmation = true
+                                    otpCode = ""
+                                }.onFailure { status = it.message ?: "Could not resend code. Check the email address and try again." }
+                            }
+                        }, enabled = !busy && emailInput.contains("@"), modifier = Modifier.fillMaxWidth()) {
+                            Text(if (busy) "Sending code…" else "Already signed up? Resend 6-digit code")
+                        }
+                    }
                     TextButton(onClick = { signUp = !signUp; status = "" }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (signUp) "Already have an account? Sign in" else "New to Wevix? Create an account", color = Aqua)
                     }
