@@ -21,7 +21,7 @@ object SupabaseApi {
 
     private fun friendlyError(code: String?, message: String, status: Int): String {
         return when (code) {
-            "email_not_confirmed" -> "Your email is not confirmed yet. Open the NOVIX confirmation email, tap its link, then sign in again."
+            "email_not_confirmed" -> "Your email is not confirmed yet. Enter the 6-digit code sent to your inbox."
             "invalid_credentials" -> "Email or password is incorrect. If you just created the account, confirm your email first."
             "over_email_send_rate_limit" -> "Supabase is temporarily limiting confirmation emails. Wait about 60 seconds before requesting another email."
             "user_already_exists", "email_exists" -> "An account with this email already exists. Choose Sign in instead."
@@ -74,16 +74,28 @@ object SupabaseApi {
             saveSession(context, result, email)
             return "Signed in as $email"
         }
-        if (signUp) return "Account created. Check your email and tap the NOVIX confirmation link before signing in."
+        if (signUp) return "Account created. Check your inbox for a 6-digit Wevix confirmation code."
         throw IllegalStateException("Supabase did not return a sign-in session. Confirm your email and try again.")
+    }
+
+    fun verifySignupOtp(context: Context, email: String, code: String): String {
+        require(email.contains("@")) { "Enter the email address used to create your account." }
+        require(code.matches(Regex("[0-9]{6}"))) { "Enter the 6-digit code from your email." }
+        val result = request("/auth/v1/verify", "POST",
+            JSONObject().put("type", "signup").put("email", email).put("token", code))
+        val user = result.optJSONObject("user")
+        val verifiedEmail = user?.optString("email").orEmpty().ifBlank { email }
+        val accessToken = result.optString("access_token")
+        if (accessToken.isBlank()) throw IllegalStateException("The code was accepted, but Supabase did not return a sign-in session. Try signing in.")
+        saveSession(context, result, verifiedEmail)
+        return "Email confirmed. You're signed in as $verifiedEmail."
     }
 
     fun resendSignupConfirmation(email: String): String {
         require(email.contains("@")) { "Enter the email address used to create your account." }
-        val redirect = URLEncoder.encode(APP_REDIRECT, "UTF-8")
-        request("/auth/v1/resend?redirect_to=$redirect", "POST",
+        request("/auth/v1/resend", "POST",
             JSONObject().put("type", "signup").put("email", email))
-        return "Confirmation email requested. Check your inbox and spam folder."
+        return "A new 6-digit code was sent. Check your inbox and spam folder."
     }
 
     private fun saveSession(context: Context, result: JSONObject, email: String) {
