@@ -98,6 +98,33 @@ object SupabaseApi {
         return "A new 6-digit code was sent. Check your inbox and spam folder."
     }
 
+
+    fun sendPasswordRecoveryCode(email: String): String {
+        require(email.contains("@")) { "Enter the email address on your account." }
+        request("/auth/v1/recover", "POST", JSONObject().put("email", email))
+        return "If an account exists for this email, a password-reset code has been sent. Check your inbox and spam folder."
+    }
+
+    fun verifyPasswordRecoveryCode(context: Context, email: String, code: String): String {
+        require(email.contains("@")) { "Enter the email address on your account." }
+        require(code.matches(Regex("[0-9]{6}"))) { "Enter the 6-digit recovery code." }
+        val result = request("/auth/v1/verify", "POST",
+            JSONObject().put("type", "recovery").put("email", email).put("token", code))
+        val verifiedEmail = result.optJSONObject("user")?.optString("email").orEmpty().ifBlank { email }
+        if (result.optString("access_token").isBlank()) {
+            throw IllegalStateException("The code was accepted but no recovery session was returned. Try again.")
+        }
+        saveSession(context, result, verifiedEmail)
+        return "Code verified. Choose a new password."
+    }
+
+    fun updateRecoveredPassword(context: Context, newPassword: String): String {
+        require(newPassword.length >= 8) { "Use at least 8 characters for your new password." }
+        val sessionToken = token(context) ?: throw IllegalStateException("Your recovery session expired. Request a new code.")
+        request("/auth/v1/user", "PUT", JSONObject().put("password", newPassword), sessionToken)
+        return "Password updated. You can now sign in with your new password."
+    }
+
     private fun saveSession(context: Context, result: JSONObject, email: String) {
         val expiresIn = result.optLong("expires_in", 3600L)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
