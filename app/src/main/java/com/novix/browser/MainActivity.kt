@@ -65,16 +65,22 @@ private val Muted = Color(0xFF9A9CAD)
 
 class MainActivity : ComponentActivity() {
     private var oauthCallback: ((String) -> Unit)? = null
+    private var pendingOAuthResult: String? = null
+
+    private fun handleOAuthIntent(intent: Intent?) {
+        val callback = intent?.data ?: return
+        if (callback.scheme == "novix" && callback.host == "auth" && callback.path == "/callback") {
+            val message = runCatching { SupabaseApi.completeOAuth(this, callback) }
+                .fold({ it }, { "ERROR: " + (it.message ?: "Sign-in failed.") })
+            val listener = oauthCallback
+            if (listener != null) listener(message) else pendingOAuthResult = message
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val callback = intent.data ?: return
-        if (callback.scheme == "novix" && callback.host == "auth" && callback.path == "/callback") {
-            val result = runCatching { SupabaseApi.completeOAuth(this, callback) }
-            result.onSuccess { email -> oauthCallback?.invoke(email) }
-                .onFailure { error -> oauthCallback?.invoke("ERROR: " + (error.message ?: "Sign-in failed.")) }
-        }
+        handleOAuthIntent(intent)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -179,9 +185,13 @@ class MainActivity : ComponentActivity() {
                 background = Night, surface = Panel, primary = Accent,
                 onBackground = Color.White, onSurface = Color.White
             )) {
-                NovixBrowser(browser = browser, registerOAuthCallback = { oauthCallback = it })
+                NovixBrowser(browser = browser, registerOAuthCallback = { callback ->
+                    oauthCallback = callback
+                    pendingOAuthResult?.let { callback(it); pendingOAuthResult = null }
+                })
             }
         }
+        window.decorView.post { handleOAuthIntent(intent) }
     }
 }
 
