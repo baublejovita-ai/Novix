@@ -23,6 +23,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -62,6 +64,19 @@ private val Cyan = Color(0xFF42D8E8)
 private val Muted = Color(0xFF9A9CAD)
 
 class MainActivity : ComponentActivity() {
+    private var oauthCallback: ((String) -> Unit)? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val callback = intent.data ?: return
+        if (callback.scheme == "novix" && callback.host == "auth" && callback.path == "/callback") {
+            val result = runCatching { SupabaseApi.completeOAuth(this, callback) }
+            result.onSuccess { email -> oauthCallback?.invoke(email) }
+                .onFailure { error -> oauthCallback?.invoke("ERROR: " + (error.message ?: "Sign-in failed.")) }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -164,7 +179,7 @@ class MainActivity : ComponentActivity() {
                 background = Night, surface = Panel, primary = Accent,
                 onBackground = Color.White, onSurface = Color.White
             )) {
-                NovixBrowser(browser = browser)
+                NovixBrowser(browser = browser, registerOAuthCallback = { oauthCallback = it })
             }
         }
     }
@@ -172,7 +187,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NovixBrowser(browser: WebView) {
+private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> Unit) -> Unit)) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var pageAddress by remember { mutableStateOf("") }
@@ -189,6 +204,15 @@ private fun NovixBrowser(browser: WebView) {
     var authStatus by remember { mutableStateOf("") }
     var authBusy by remember { mutableStateOf(false) }
     var signedInEmail by remember { mutableStateOf(SupabaseApi.email(context)) }
+    SideEffect {
+        registerOAuthCallback { result ->
+            if (result.startsWith("ERROR: ")) authStatus = result.removePrefix("ERROR: ")
+            else {
+                signedInEmail = SupabaseApi.email(context)
+                authStatus = "Signed in as " + signedInEmail
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     var importStatus by remember { mutableStateOf("") }
     val websiteFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -426,7 +450,7 @@ private fun NovixBrowser(browser: WebView) {
             contentColor = Color.White
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 26.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -552,7 +576,28 @@ private fun NovixBrowser(browser: WebView) {
                 }
 
                 if (signedInEmail.isBlank()) {
-                    Text("Sign in to publish your website", color = Muted, fontSize = 13.sp)
+                    Text("Sign in to use NOVIX Search and Wevix", color = Muted, fontSize = 13.sp)
+                    OutlinedButton(
+                        onClick = {
+                            authStatus = "Opening Google sign-in..."
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupabaseApi.oauthUrl("google"))))
+                            }.onFailure { authStatus = it.message ?: "Could not open Google sign-in." }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text("Continue with Google") }
+                    OutlinedButton(
+                        onClick = {
+                            authStatus = "Opening Apple sign-in..."
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupabaseApi.oauthUrl("apple"))))
+                            }.onFailure { authStatus = it.message ?: "Could not open Apple sign-in." }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text("Continue with Apple") }
+                    Text("or continue with email", color = Muted, fontSize = 12.sp)
                     OutlinedTextField(value = authEmail, onValueChange = { authEmail = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
                     OutlinedTextField(value = authPassword, onValueChange = { authPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
