@@ -50,7 +50,8 @@ object SupabaseApi {
             val result = runCatching { if (responseText.isBlank()) JSONObject() else JSONObject(responseText) }
                 .getOrElse { JSONObject().put("message", responseText.take(500)) }
             if (status !in 200..299) {
-                val code = result.optString("code").ifBlank { result.optString("error_code") }.ifBlank { null }
+                val codeValue = result.optString("code").ifBlank { result.optString("error_code") }
+                val code = codeValue.takeIf { it.isNotBlank() }
                 val message = result.optString("msg").ifBlank {
                     result.optString("message").ifBlank { result.optString("error_description").ifBlank { result.optString("error") } }
                 }
