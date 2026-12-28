@@ -99,6 +99,18 @@ class MainActivity : ComponentActivity() {
                 settings.forceDark = WebSettings.FORCE_DARK_ON
             }
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+                    val destination = request?.url ?: return false
+                    val host = destination.host.orEmpty().lowercase()
+                    val guest = getSharedPreferences("novix_access", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false)
+                    val restricted = listOf("youtube.com", "youtu.be", "netflix.com", "roblox.com", "wikipedia.org", "y8.com", "duckmath.org")
+                    if (guest && restricted.any { host == it || host.endsWith(".$it") }) {
+                        val html = "<html><body style='margin:0;background:#080910;color:white;font-family:Arial;display:grid;place-items:center;min-height:100vh;text-align:center'><main><h1 style='color:#a98aff'>Unavailable</h1><p>Log in to unlock this website.</p><p>Guest access is limited.</p></main></body></html>"
+                        view?.loadDataWithBaseURL("https://novix.local/unavailable", html, "text/html", "UTF-8", null)
+                        return true
+                    }
+                    return false
+                }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     if (url?.contains("google.") == true) {
@@ -357,16 +369,6 @@ private fun NovixBrowser(browser: WebView, registerOAuthCallback: (((String) -> 
     fun search(rawInput: String) {
         val raw = rawInput.trim()
         if (raw.isBlank()) return
-        val isWebAddress = raw.startsWith("www://", ignoreCase = true) ||
-            raw.startsWith("https://", ignoreCase = true) ||
-            raw.startsWith("http://", ignoreCase = true) ||
-            (raw.contains(".") && !raw.contains(" "))
-        if (!isWebAddress && signedInEmail.isBlank()) {
-            authStatus = "Sign in or create a NOVIX account to use NOVIX Search."
-            wevixOpen = true
-            keyboard?.hide()
-            return
-        }
         val target = when {
             raw.startsWith("www://", ignoreCase = true) -> { val address = raw.substringAfter("://").trimEnd('/'); if (address.endsWith(".wevix", true)) SupabaseApi.BASE + "/functions/v1/wevix?action=site&slug=" + java.net.URLEncoder.encode(address.substringBeforeLast(".wevix"), "UTF-8") else "https://" + address }
             raw.startsWith("https://") || raw.startsWith("http://") -> raw
